@@ -1,8 +1,10 @@
 // Resolves backend API base URL cleanly across all targets:
-// - Uses VITE_API_BASE_URL when set (currently https://vibestream-audio-api.onrender.com)
-// - Falls back to the hosted Render backend inside Tauri (Windows .exe) and Capacitor (Android .apk)
-// - Uses relative `/api/...` during local web dev if VITE_API_BASE_URL is unset
+// - Uses VITE_API_BASE_URL when explicitly set in .env or CI
+// - Falls back to http://127.0.0.1:3002 when running locally in Tauri if VITE_API_BASE_URL isn't forced
+// - Falls back to https://vibestream-audio-api.onrender.com in Capacitor Android builds
+// - Uses relative `/api/...` during local Vite dev (`npm run dev`)
 
+const DEFAULT_LOCAL_API = 'http://127.0.0.1:3002';
 const DEFAULT_HOSTED_API = 'https://vibestream-audio-api.onrender.com';
 
 function detectDefaultBase() {
@@ -18,7 +20,10 @@ function detectDefaultBase() {
       Boolean(window.Capacitor?.isNativePlatform?.()) ||
       window.location.protocol === 'capacitor:';
 
-    if (isTauri || isCapacitor) {
+    if (isTauri) {
+      return DEFAULT_LOCAL_API;
+    }
+    if (isCapacitor) {
       return DEFAULT_HOSTED_API;
     }
   }

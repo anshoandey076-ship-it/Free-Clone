@@ -1,7 +1,9 @@
 FROM node:22-alpine
 
-# ffmpeg is required to extract audio-only .m4a streams (-vn -c:a copy)
-RUN apk add --no-cache ffmpeg
+# Install ffmpeg, python3, and latest yt-dlp binary for reliable audio-only extraction
+RUN apk add --no-cache ffmpeg python3 curl ca-certificates \
+  && curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+  && chmod a+rx /usr/local/bin/yt-dlp
 
 WORKDIR /app
 

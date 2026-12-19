@@ -1,5 +1,5 @@
 import { Innertube, UniversalCache, Platform } from 'youtubei.js';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -23,7 +23,7 @@ const metaCache = new Map();
 const inFlightExtractions = new Map();
 
 const HOME_TTL_MS = 10 * 60 * 1000;
-const AUDIO_CACHE_DIR = path.join(os.tmpdir(), 'vibestream-audio-cache');
+const AUDIO_CACHE_DIR = path.join(os.tmpdir(), 'catalyst-audio-cache');
 
 async function ensureCacheDir() {
   await fsp.mkdir(AUDIO_CACHE_DIR, { recursive: true });
@@ -34,6 +34,7 @@ async function getInnertube() {
     ytPromise = Innertube.create({
       cache: new UniversalCache(false),
       generate_session_locally: true,
+      retrieve_player: true,
     }).catch((err) => {
       ytPromise = null;
       throw err;
@@ -267,14 +268,14 @@ export async function getArtistDetails(artistId) {
 async function resolveStreamCandidate(videoId) {
   const yt = await getInnertube();
 
-  // 1. Try youtubei.js InnerTube clients
-  // YTMUSIC progressive format (itag 18) works across full track duration without PoToken 403s
-  // Then ffmpeg strips the video track (-vn -c:a copy) into pure audio/mp4 (.m4a)
+  // 1. Try youtubei.js InnerTube clients in fallback order
   const attempts = [
+    { client: 'WEB_EMBEDDED', useProg: false },
+    { client: 'TV_EMBEDDED', useProg: false },
     { client: 'YTMUSIC', useProg: true },
     { client: 'YTMUSIC', useProg: false },
+    { client: 'ANDROID', useProg: false },
     { client: 'IOS', useProg: false },
-    { client: 'ANDROID', useProg: true },
   ];
 
   const errors = [];
@@ -286,22 +287,32 @@ async function resolveStreamCandidate(videoId) {
         ? info.streaming_data?.formats?.[0]
         : info.chooseFormat({ type: 'audio', quality: 'best' });
       if (!format) {
-        errors.push(`${client}(${useProg ? 'prog' : 'audio'}): no format`);
+        const msg = `${client}(${useProg ? 'prog' : 'audio'}): no format available`;
+        errors.push(msg);
+        console.warn(`[musicApi] ${videoId} -> ${msg}`);
         continue;
       }
 
       const url = await format.decipher(yt.session.player);
       if (!url) {
-        errors.push(`${client}(${useProg ? 'prog' : 'audio'}): decipher returned empty URL`);
+        const msg = `${client}(${useProg ? 'prog' : 'audio'}): decipher returned empty URL`;
+        errors.push(msg);
+        console.warn(`[musicApi] ${videoId} -> ${msg}`);
         continue;
       }
 
-      const probe = await fetch(url, { headers: { Range: 'bytes=0-1023' } });
+      const probe = await fetch(url, {
+        headers: { Range: 'bytes=0-1023' },
+        signal: AbortSignal.timeout(5000),
+      });
       if (!probe.ok && probe.status !== 206) {
-        errors.push(`${client}(${useProg ? 'prog' : 'audio'}): YouTube HTTP ${probe.status}`);
+        const msg = `${client}(${useProg ? 'prog' : 'audio'}): upstream HTTP ${probe.status}`;
+        errors.push(msg);
+        console.warn(`[musicApi] ${videoId} -> ${msg}`);
         continue;
       }
 
+      console.log(`[musicApi] Resolved ${videoId} via ${client}/${useProg ? 'prog' : 'audio'}`);
       return {
         url,
         duration: info.basic_info?.duration || 0,
@@ -309,12 +320,13 @@ async function resolveStreamCandidate(videoId) {
         source: `${client}/${useProg ? 'prog' : 'audio'}`,
       };
     } catch (err) {
-      errors.push(`${client}(${useProg ? 'prog' : 'audio'}): ${err.message}`);
-      console.warn(`[musicApi] ${client} failed for ${videoId}:`, err.message);
+      const msg = `${client}(${useProg ? 'prog' : 'audio'}): ${err.message}`;
+      errors.push(msg);
+      console.warn(`[musicApi] ${videoId} -> ${msg}`);
     }
   }
 
-  // 2. Fallback: try yt-dlp if installed on the system
+  // 2. Fallback: yt-dlp direct audio URL extraction (handles cloud datacenter 403s)
   try {
     const { stdout } = await execFileAsync(
       'yt-dlp',
@@ -323,13 +335,16 @@ async function resolveStreamCandidate(videoId) {
         'bestaudio[ext=m4a]/bestaudio',
         '--no-playlist',
         '--no-warnings',
+        '--extractor-args',
+        'youtube:player_client=tv,web_embedded,mweb,android',
         '-g',
         `https://www.youtube.com/watch?v=${videoId}`,
       ],
-      { timeout: 15000 }
+      { timeout: 20000 }
     );
     const ytdlpUrl = stdout.trim().split(/\r?\n/)[0];
     if (ytdlpUrl && /^https?:\/\//.test(ytdlpUrl)) {
+      console.log(`[musicApi] Resolved ${videoId} URL via yt-dlp`);
       return {
         url: ytdlpUrl,
         duration: 0,
@@ -337,48 +352,92 @@ async function resolveStreamCandidate(videoId) {
         source: 'yt-dlp',
       };
     }
-    errors.push('yt-dlp: returned empty URL');
+    errors.push('yt-dlp(-g): returned empty URL');
   } catch (err) {
-    if (err.code !== 'ENOENT') {
-      errors.push(`yt-dlp: ${err.message}`);
-    }
-  }
-
-  // 3. Fallback: public Invidious instance
-  try {
-    const invRes = await fetch(
-      `https://yt.chocolatemoo53.com/api/v1/videos/${encodeURIComponent(videoId)}`,
-      { signal: AbortSignal.timeout(7000) }
-    );
-    if (invRes.ok) {
-      const invData = await invRes.json();
-      const af = (invData.adaptiveFormats || []).find((f) =>
-        f.type?.startsWith('audio/mp4')
-      );
-      if (af?.url) {
-        const probe = await fetch(af.url, { headers: { Range: 'bytes=0-1023' } });
-        if (probe.ok || probe.status === 206) {
-          return {
-            url: af.url,
-            duration: Number(invData.lengthSeconds) || 0,
-            title: invData.title || '',
-            source: 'invidious',
-          };
-        }
-        errors.push(`invidious: upstream HTTP ${probe.status}`);
-      } else {
-        errors.push('invidious: no audio/mp4 format');
-      }
-    } else {
-      errors.push(`invidious: HTTP ${invRes.status}`);
-    }
-  } catch (err) {
-    errors.push(`invidious: ${err.message}`);
+    const msg = err.code === 'ENOENT' ? 'yt-dlp: binary not installed' : `yt-dlp(-g): ${err.message}`;
+    errors.push(msg);
+    console.warn(`[musicApi] ${videoId} -> ${msg}`);
   }
 
   throw new Error(
     `Could not extract audio stream for ${videoId}. (${errors.join(' | ')})`
   );
+}
+
+function extractViaYtDlpPipe(videoId, tmpPath) {
+  return new Promise((resolve, reject) => {
+    const ytdlp = spawn(
+      'yt-dlp',
+      [
+        '-f',
+        'bestaudio[ext=m4a]/bestaudio',
+        '--no-playlist',
+        '--no-warnings',
+        '--extractor-args',
+        'youtube:player_client=tv,web_embedded,mweb,android',
+        '-o',
+        '-',
+        `https://www.youtube.com/watch?v=${videoId}`,
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+
+    const ffmpeg = spawn(
+      'ffmpeg',
+      [
+        '-y',
+        '-loglevel',
+        'error',
+        '-i',
+        'pipe:0',
+        '-vn',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '128k',
+        '-movflags',
+        '+faststart',
+        tmpPath,
+      ],
+      { stdio: ['pipe', 'ignore', 'pipe'] }
+    );
+
+    let ytErr = '';
+    let ffErr = '';
+    ytdlp.stderr.on('data', (d) => { ytErr += d.toString(); });
+    ffmpeg.stderr.on('data', (d) => { ffErr += d.toString(); });
+
+    ytdlp.stdout.pipe(ffmpeg.stdin);
+    ffmpeg.stdin.on('error', () => {});
+
+    let finished = false;
+    const timer = setTimeout(() => {
+      if (finished) return;
+      finished = true;
+      ytdlp.kill('SIGKILL');
+      ffmpeg.kill('SIGKILL');
+      reject(new Error('yt-dlp pipe extraction timed out'));
+    }, 60000);
+
+    ytdlp.on('error', (err) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      ffmpeg.kill('SIGKILL');
+      reject(err);
+    });
+
+    ffmpeg.on('close', (code) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`yt-dlp pipe failed (ffmpeg ${code}): ${ytErr || ffErr}`));
+      }
+    });
+  });
 }
 
 async function pruneCacheIfNeeded() {
@@ -430,27 +489,39 @@ export async function ensureAudioOnlyFile(rawVideoId) {
       `${videoId}.${Date.now()}.tmp.m4a`
     );
     try {
-      const candidate = await resolveStreamCandidate(videoId);
-      metaCache.set(videoId, { duration: candidate.duration });
+      let duration = 0;
+      try {
+        const candidate = await resolveStreamCandidate(videoId);
+        duration = candidate.duration || 0;
+        metaCache.set(videoId, { duration });
 
-      // Extract ONLY audio stream (-vn -c:a copy) into faststart MP4 audio container
-      await execFileAsync(
-        'ffmpeg',
-        [
-          '-y',
-          '-loglevel',
-          'error',
-          '-i',
-          candidate.url,
-          '-vn',
-          '-c:a',
-          'copy',
-          '-movflags',
-          '+faststart',
-          tmpPath,
-        ],
-        { timeout: 60000 }
-      );
+        // Extract ONLY audio stream (-vn -c:a copy) into faststart MP4 audio container
+        await execFileAsync(
+          'ffmpeg',
+          [
+            '-y',
+            '-loglevel',
+            'error',
+            '-i',
+            candidate.url,
+            '-vn',
+            '-c:a',
+            'copy',
+            '-movflags',
+            '+faststart',
+            tmpPath,
+          ],
+          { timeout: 60000 }
+        );
+      } catch (primaryErr) {
+        console.warn(`[musicApi] Primary extraction failed for ${videoId}, trying yt-dlp stream pipe:`, primaryErr.message);
+        await fsp.unlink(tmpPath).catch(() => {});
+        try {
+          await extractViaYtDlpPipe(videoId, tmpPath);
+        } catch (pipeErr) {
+          throw new Error(`${primaryErr.message} | yt-dlp-pipe: ${pipeErr.message}`);
+        }
+      }
 
       const tmpStat = await fsp.stat(tmpPath);
       if (tmpStat.size < 1024) {
@@ -464,7 +535,7 @@ export async function ensureAudioOnlyFile(rawVideoId) {
       return {
         filePath: finalPath,
         size: stat.size,
-        duration: candidate.duration,
+        duration: metaCache.get(videoId)?.duration || 0,
       };
     } catch (err) {
       await fsp.unlink(tmpPath).catch(() => {});
