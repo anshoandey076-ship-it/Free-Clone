@@ -13,7 +13,19 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 struct BackendProcess(Mutex<Option<Child>>);
 
+fn should_spawn_local_backend() -> bool {
+    let env_url = option_env!("VITE_API_BASE_URL").unwrap_or("");
+    if env_url.starts_with("https://") || (env_url.starts_with("http://") && !env_url.contains("127.0.0.1") && !env_url.contains("localhost")) {
+        return false;
+    }
+    true
+}
+
 fn spawn_audio_backend(app: &tauri::App) -> Option<Child> {
+    if !should_spawn_local_backend() {
+        return None;
+    }
+
     // Skip spawning if the audio server is already listening on port 3002
     if TcpStream::connect_timeout(
         &"127.0.0.1:3002".parse().ok()?,
