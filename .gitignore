@@ -1,0 +1,19 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+*.log
+
+# Tauri build output
+src-tauri/target
+src-tauri/gen
+
+# Android / Gradle build output
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/captures
+*.keystore
+*.jks

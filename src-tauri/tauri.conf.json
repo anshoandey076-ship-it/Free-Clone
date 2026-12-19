@@ -1,0 +1,43 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "VibeStream",
+  "version": "1.0.0",
+  "identifier": "com.vibestream.music",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:3001",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "VibeStream — Modern Dark Music Player",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 640,
+        "resizable": true,
+        "backgroundColor": "#121212"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' http://127.0.0.1:3002 https://*.supabase.co https://*.ytimg.com https://*.googleusercontent.com data: blob:; media-src 'self' http://127.0.0.1:3002 https: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' http://127.0.0.1:3002 https://*.supabase.co wss://*.supabase.co https:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../server/index.js": "server/index.js",
+      "../server/musicApi.js": "server/musicApi.js"
+    }
+  }
+}

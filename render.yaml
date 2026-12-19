@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: vibestream-audio-api
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3002"
+      - key: HOST
+        value: 0.0.0.0
