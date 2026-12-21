@@ -26,17 +26,16 @@ import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import MainContent from './components/MainContent';
 import PlayerBar from './components/PlayerBar';
-import PlaylistModal from './components/PlaylistModal';
 import AuthModal from './components/AuthModal';
 import QueuePanel from './components/QueuePanel';
 import EqualizerPanel from './components/EqualizerPanel';
-import NowPlayingFullscreen from './components/NowPlayingFullscreen';
 import NowPlayingPanel from './components/NowPlayingPanel';
 import LyricsPanel from './components/LyricsPanel';
 import ShareSheet from './components/ShareSheet';
 import OnboardingModal from './components/OnboardingModal';
 import Footer from './components/Footer';
 import NotFound from './components/NotFound';
+import { NowPlayingFullscreen, PlaylistModal, LazySuspense } from './components/lazyViews';
 
 const STORAGE_KEYS = {
   LIKED: 'catalyst_liked_songs_v2',

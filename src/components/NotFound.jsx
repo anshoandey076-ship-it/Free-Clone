@@ -17,7 +17,7 @@ export default function NotFound({ onNavigate }) {
         <button
           type="button"
           onClick={() => onNavigate?.({ type: 'home' })}
-          className="btn-primary h-[44px] px-6"
+          className="btn-primary h-[44px] px-6 btn-lift btn-press btn-focus"
         >
           <Home className="w-4 h-4" />
           <span>Go Home</span>
@@ -25,7 +25,7 @@ export default function NotFound({ onNavigate }) {
         <button
           type="button"
           onClick={() => onNavigate?.({ type: 'search' })}
-          className="btn-secondary h-[44px] px-6"
+          className="btn-secondary h-[44px] px-6 btn-lift btn-press btn-focus"
         >
           <Search className="w-4 h-4" />
           <span>Search</span>
@@ -36,7 +36,7 @@ export default function NotFound({ onNavigate }) {
             if (window.history.length > 1) window.history.back();
             else onNavigate?.({ type: 'home' });
           }}
-          className="btn-tertiary h-[44px] px-5"
+          className="btn-tertiary h-[44px] px-5 btn-lift btn-press btn-focus"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Go Back</span>

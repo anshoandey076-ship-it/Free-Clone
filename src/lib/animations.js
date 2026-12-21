@@ -63,3 +63,27 @@ export const MOTION = {
   velocityTilt: { dur: 150 },
   liquidHeart: { dur: 400, ease: ANIM.ease.spring },
 };
+
+/**
+ * CSS → JS mapping (single source of truth).
+ * CSS button-state durations in src/index.css are kept hardcoded for low-risk
+ * alignment; this block documents which ANIM/MOTION value each class corresponds to
+ * so durations stay in sync if either side changes.
+ *
+ * .btn-lift            → ANIM.dur.fast (150ms) hover lift, ANIM.ease.springOut
+ * .btn-press:active    → ANIM.dur.fastest (120ms) / MOTION.press (150ms, scale 0.96)
+ * .btn-focus           → ANIM.dur.fastest (120ms), focus ring ANIM.btn.focusRing
+ * .btn-loading spin    → MOTION.spin (0.8s linear, kept in CSS)
+ * .btn-success checkPop→ ANIM.dur.standard (250ms→CSS 350ms checkPop), MOTION.btnToProgress (400ms)
+ * button:disabled/.btn-disabled → ANIM.btn.disabledOpacity (0.5), transform none
+ *
+ * Motion utility classes (apply in components):
+ * MOTION.cardExpand    → card hover scale ANIM.btn.hoverScale (scale 1.02), ANIM.dur.standard (250ms)
+ * MOTION.toggleSquash  → toggle squash, ANIM.dur.fast (200ms), ANIM.ease.spring
+ * MOTION.holdConfirm   → long-press confirm, ANIM.dur.slower (600ms — exceeds 400ms range, intentional)
+ * MOTION.originMenu    → context-menu open/close, ANIM.dur.standard (200ms), ANIM.ease.spring
+ * MOTION.searchExpand  → search input focus expand, ANIM.dur.standard (250ms), ANIM.ease.spring
+ * MOTION.liquidHeart   → like toggle burst, ANIM.dur.slow (400ms), ANIM.ease.spring
+ * MOTION.skeletonShimmer → loading shimmer, ANIM.dur.slower (1500ms)
+ * MOTION.sortRow / MOTION.drag → queue reorder, ANIM.dur.standard (250ms/200ms)
+ */

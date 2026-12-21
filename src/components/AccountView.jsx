@@ -44,7 +44,7 @@ export default function AccountView({
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-4xl space-y-8 animate-fade-in">
       <div className="space-y-2">
-        <button type="button" onClick={onBack} className="btn-tertiary px-0">
+        <button type="button" onClick={onBack} className="btn-tertiary px-0 btn-lift btn-press btn-focus">
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
         </button>
