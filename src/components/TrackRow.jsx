@@ -25,9 +25,9 @@ export default function TrackRow({
   return (
     <div
       onClick={() => onPlayToggle(song)}
-      className={`group grid grid-cols-[28px_1fr_auto] sm:grid-cols-[36px_1.5fr_1fr_auto] items-center gap-3 px-3 py-2 rounded-md transition-colors cursor-pointer border ${
+      className={`group grid grid-cols-[28px_1fr_auto] sm:grid-cols-[36px_1.5fr_1fr_auto] items-center gap-3 px-2.5 py-1.5 rounded-md transition-colors cursor-pointer border ${
         isCurrent
-          ? 'bg-[#242424] text-white border-[#1ED760]/40'
+          ? 'bg-[#242424] text-white border-[#1ED760]/30 shadow-[inset_2px_0_0_0_#1ED760]'
           : 'border-transparent hover:bg-[#242424]'
       }`}
     >
@@ -118,7 +118,7 @@ export default function TrackRow({
       </div>
 
       {/* Actions + Duration */}
-      <div className="flex items-center gap-1 sm:gap-2">
+      <div className="flex items-center gap-0.5 sm:gap-1.5">
         <button
           type="button"
           onClick={(e) => {

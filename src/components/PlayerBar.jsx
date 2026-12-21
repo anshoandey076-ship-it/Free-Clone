@@ -104,14 +104,14 @@ export default function PlayerBar({
                     const fb = `https://i.ytimg.com/vi/${currentSong.id}/hqdefault.jpg`;
                     if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
                   }}
-                  className={`w-14 h-14 rounded-sm object-cover bg-[#1C1C1C] transition-colors ${
+                  className={`w-12 h-12 rounded-sm object-cover bg-[#1C1C1C] transition-colors ${
                     isPlaying ? 'ring-1 ring-[#1ED760]/50' : 'ring-1 ring-[#7C7C7C]/20'
                   }`}
                 />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <p className="text-sm font-bold text-white truncate">
+                  <p className="text-[13px] font-semibold leading-tight text-white truncate">
                     {currentSong.title}
                   </p>
                   {isPlaying && !isLoadingAudio && (
@@ -126,7 +126,7 @@ export default function PlayerBar({
                   <button
                     type="button"
                     onClick={() => onSelectArtist(currentSong.artistId)}
-                    className="text-xs text-[#B3B3B3] hover:text-white hover:underline truncate block max-w-full text-left cursor-pointer btn-lift btn-press btn-focus"
+                    className="text-[11px] leading-tight text-[#B3B3B3] hover:text-white hover:underline truncate block max-w-full text-left cursor-pointer btn-lift btn-press btn-focus"
                   >
                     {currentSong.artist}
                   </button>
@@ -162,7 +162,7 @@ export default function PlayerBar({
             </>
           ) : (
             <div className="flex items-center gap-3 text-xs text-[#B3B3B3]">
-              <div className="w-14 h-14 rounded-md bg-[#181818] border border-white/5 shrink-0" />
+              <div className="w-12 h-12 rounded-md bg-[#181818] border border-white/5 shrink-0" />
               <span>Select any song to play audio</span>
             </div>
           )}

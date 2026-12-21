@@ -1,11 +1,11 @@
 [package]
-name = "catalyst"
+name = "vibestream"
 version = "1.0.0"
-description = "Catalyst — Dark Mode Music Player with Live Audio Streaming"
+description = "VibeStream — Dark Mode Music Player with Live Audio Streaming"
 edition = "2021"
 
 [lib]
-name = "catalyst_lib"
+name = "vibestream_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

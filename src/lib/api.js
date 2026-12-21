@@ -5,7 +5,8 @@
 // - Uses relative `/api/...` during local Vite dev (`npm run dev`)
 
 const DEFAULT_LOCAL_API = 'http://127.0.0.1:3002';
-const DEFAULT_HOSTED_API = 'https://vibestream-audio-api.onrender.com';
+// Must match the deployed Render service (see render.yaml + CI workflow env).
+const DEFAULT_HOSTED_API = 'https://catalyst-audio-api.onrender.com';
 
 function detectDefaultBase() {
   const envBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -20,11 +21,17 @@ function detectDefaultBase() {
       Boolean(window.Capacitor?.isNativePlatform?.()) ||
       window.location.protocol === 'capacitor:';
 
-    if (isTauri) {
-      return DEFAULT_LOCAL_API;
-    }
     if (isCapacitor) {
       return DEFAULT_HOSTED_API;
+    }
+    if (isTauri) {
+      // Tauri dev runs in the browser at http://localhost:3001 (Vite serves
+      // /api via middleware). A packaged .exe loads from tauri://localhost,
+      // where no local server is guaranteed — use the hosted API there.
+      const isWebOrigin =
+        (window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      return isWebOrigin ? '' : DEFAULT_HOSTED_API;
     }
   }
 
@@ -32,6 +39,36 @@ function detectDefaultBase() {
 }
 
 export const API_BASE = detectDefaultBase();
+
+/** Fetch with an AbortSignal.timeout(ms); composes with a caller signal. */
+export function fetchWithTimeout(input, opts = {}, timeoutMs = 8000) {
+  const { signal, ...rest } = opts;
+  const timeoutSignal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(timeoutMs)
+      : undefined;
+  const combined =
+    signal && timeoutSignal && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([signal, timeoutSignal])
+      : timeoutSignal || signal;
+  return fetch(input, { ...rest, ...(combined ? { signal: combined } : {}) });
+}
+
+/**
+ * Silent, non-blocking warm-up ping so a sleeping Render instance starts
+ * booting at app launch instead of on the first user action. Fire-and-forget:
+ * failures (offline, still booting) are intentionally swallowed.
+ */
+let warmUpStarted = false;
+export function warmUpApi() {
+  if (warmUpStarted) return;
+  warmUpStarted = true;
+  try {
+    fetchWithTimeout(`${API_BASE}/health`, { keepalive: true }, 8000).catch(() => {});
+  } catch {
+    // never block or break startup
+  }
+}
 
 export function apiUrl(path) {
   if (!path) return '';
@@ -114,11 +151,20 @@ export async function apiRequest(input, opts = {}) {
     method,
     headers,
     ...(body !== undefined ? { body } : {}),
-    ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
   };
 
   const promise = (async () => {
-    const res = await fetch(url, init);
+    // Default 8s timeout for API calls unless caller opts out with timeoutMs: 0.
+    // Search uses raw fetch in App.jsx and is intentionally not affected.
+    const effectiveTimeout = opts.timeoutMs !== undefined ? opts.timeoutMs : 8000;
+    const urlForFetch = url;
+    const res =
+      effectiveTimeout > 0
+        ? await fetchWithTimeout(urlForFetch, { ...init, signal: opts.signal }, effectiveTimeout)
+        : await fetch(urlForFetch, {
+            ...init,
+            ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+          });
     if (!res.ok) {
       const err = new Error(`API ${res.status} for ${url}`);
       err.status = res.status;

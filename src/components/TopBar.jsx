@@ -74,7 +74,7 @@ export default function TopBar({
     historyOpen && !searchQuery.trim() && searchHistory.length > 0;
 
   return (
-    <header className="sticky top-0 z-20 bg-[#121212] border-b border-[#7C7C7C]/30 px-3 sm:px-6 py-3">
+    <header className="sticky top-0 z-20 bg-[#121212] border-b border-[#7C7C7C]/20 px-3 sm:px-6 py-2.5">
       <div className="flex items-center gap-2.5 sm:gap-3">
         {/* Mobile Sidebar Toggle + Clickable Mobile Logo */}
         <button

@@ -60,6 +60,21 @@ function readStorage(key, fallback) {
   }
 }
 
+// Separate from STORAGE_KEYS (existing keys/values are unchanged): last
+// successful /api/home payload, used to paint instantly on startup.
+const HOME_CACHE_KEY = 'vibestream_home_cache_v1';
+
+function readHomeCache() {
+  const cached = readStorage(HOME_CACHE_KEY, null);
+  if (!cached || typeof cached !== 'object') return null;
+  if (!Array.isArray(cached.trendingSongs) || cached.trendingSongs.length === 0) return null;
+  return {
+    trendingSongs: cached.trendingSongs,
+    popularArtists: Array.isArray(cached.popularArtists) ? cached.popularArtists : [],
+    popularPodcasts: Array.isArray(cached.popularPodcasts) ? cached.popularPodcasts : [],
+  };
+}
+
 function AppContent() {
   const [navHistory, setNavHistory] = useState(() => {
     const initial =
@@ -117,11 +132,14 @@ function AppContent() {
   const [syncError, setSyncError] = useState(null);
   const activeUserIdRef = useRef(null);
 
-  // Live catalog state from Music & Podcast API
-  const [trendingSongs, setTrendingSongs] = useState([]);
-  const [popularArtists, setPopularArtists] = useState([]);
-  const [popularPodcasts, setPopularPodcasts] = useState([]);
-  const [homeLoading, setHomeLoading] = useState(true);
+  // Live catalog state from Music & Podcast API — seeded from the last
+  // successful fetch so first paint is instant; refreshed in the background.
+  const [initialHomeCache] = useState(readHomeCache);
+  const hasHomeDataRef = useRef(Boolean(initialHomeCache));
+  const [trendingSongs, setTrendingSongs] = useState(() => initialHomeCache?.trendingSongs || []);
+  const [popularArtists, setPopularArtists] = useState(() => initialHomeCache?.popularArtists || []);
+  const [popularPodcasts, setPopularPodcasts] = useState(() => initialHomeCache?.popularPodcasts || []);
+  const [homeLoading, setHomeLoading] = useState(() => !initialHomeCache);
   const [homeError, setHomeError] = useState(null);
 
   const [searchResults, setSearchResults] = useState({
@@ -161,6 +179,7 @@ function AppContent() {
   // Live HTML5 <audio> playback state
   const audioRef = useRef(null);
   const playRequestIdRef = useRef(0);
+  const playbackWatchdogRef = useRef(null);
   const lastMediaPosSyncRef = useRef(0);
   const lastEpisodeSaveRef = useRef(0);
 
@@ -468,12 +487,17 @@ function AppContent() {
     await supabase.auth.signOut().catch(() => {});
   };
 
-  // Fetch Home Trending Songs & Popular Artists on mount
+  // Fetch Home Trending Songs & Popular Artists on mount.
+  // Never blocks the shell: cached data paints first, this refreshes in the
+  // background with an 8s timeout. Only shows a full loading/error state when
+  // there is nothing cached to display.
   const loadHome = useCallback(async () => {
-    setHomeLoading(true);
+    if (!hasHomeDataRef.current) setHomeLoading(true);
     setHomeError(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(apiUrl('/api/home'));
+      const res = await fetch(apiUrl('/api/home'), { signal: controller.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const tSongs = data.trendingSongs || [];
@@ -482,11 +506,32 @@ function AppContent() {
       setTrendingSongs(tSongs);
       setPopularArtists(pArtists);
       setPopularPodcasts(pPodcasts);
+      if (tSongs.length > 0) {
+        hasHomeDataRef.current = true;
+        try {
+          localStorage.setItem(
+            HOME_CACHE_KEY,
+            JSON.stringify({
+              trendingSongs: tSongs,
+              popularArtists: pArtists,
+              popularPodcasts: pPodcasts,
+            })
+          );
+        } catch {}
+      }
       cacheTracks(tSongs);
       setQueue((prev) => (prev.length === 0 ? tSongs : prev));
     } catch (err) {
-      setHomeError(err.message || 'Failed to fetch trending music');
+      // Keep showing cached content on a background-refresh failure.
+      if (!hasHomeDataRef.current) {
+        setHomeError(
+          err?.name === 'AbortError'
+            ? 'Home took too long to load. Check your connection and retry.'
+            : err.message || 'Failed to fetch trending music'
+        );
+      }
     } finally {
+      window.clearTimeout(timer);
       setHomeLoading(false);
     }
   }, [cacheTracks]);
@@ -625,13 +670,39 @@ function AppContent() {
       setDuration(song.duration || 0);
       audio.pause();
 
+      // 10s playback watchdog: if audio hasn't actually started by then, stop
+      // spinning, surface a retryable error, and let the user skip/retry.
+      if (playbackWatchdogRef.current) clearTimeout(playbackWatchdogRef.current);
+      playbackWatchdogRef.current = window.setTimeout(() => {
+        if (reqId !== playRequestIdRef.current) return;
+        const el = audioRef.current;
+        const started = el && !el.paused && el.readyState >= 3;
+        if (started) return;
+        try {
+          el?.pause();
+          el?.removeAttribute('src');
+          el?.load();
+        } catch {}
+        setIsPlaying(false);
+        setIsLoadingAudio(false);
+        setAudioError(
+          'Audio took too long to start (10s). Check your connection, then tap Retry or play the next track.'
+        );
+      }, 10000);
+
       try {
         let streamTarget = '';
         if (song.type === 'episode' && song.streamUrl) {
           streamTarget = song.streamUrl;
         } else {
           const infoRes = await fetch(
-            apiUrl(`/api/audio-info?id=${encodeURIComponent(song.id)}`)
+            apiUrl(`/api/audio-info?id=${encodeURIComponent(song.id)}`),
+            {
+              signal:
+                typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+                  ? AbortSignal.timeout(8000)
+                  : undefined,
+            }
           );
           if (reqId !== playRequestIdRef.current) return;
           if (!infoRes.ok) {
@@ -666,13 +737,38 @@ function AppContent() {
             audio.currentTime = savedPos;
           } catch {}
         }
-        await audio.play();
+        await Promise.race([
+          audio.play(),
+          new Promise((_, reject) =>
+            window.setTimeout(() => {
+              const e = new Error(
+                'Audio took too long to start (10s). Tap Retry, or play the next track.'
+              );
+              e.name = 'PlaybackTimeoutError';
+              reject(e);
+            }, 10000)
+          ),
+        ]);
         if (reqId !== playRequestIdRef.current) return;
+        if (playbackWatchdogRef.current) {
+          clearTimeout(playbackWatchdogRef.current);
+          playbackWatchdogRef.current = null;
+        }
         setIsPlaying(true);
         recordRecentlyPlayed(song);
       } catch (err) {
         if (reqId !== playRequestIdRef.current) return;
-        if (err?.name === 'AbortError') return;
+        if (playbackWatchdogRef.current) {
+          clearTimeout(playbackWatchdogRef.current);
+          playbackWatchdogRef.current = null;
+        }
+        if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+          setIsPlaying(false);
+          setAudioError(
+            'Audio took too long to load. Check your connection, then tap Retry or play the next track.'
+          );
+          return;
+        }
         setIsPlaying(false);
         setAudioError(err.message || 'Audio playback failed or was blocked by the browser.');
       } finally {
@@ -1461,6 +1557,11 @@ function AppContent() {
         }}
         onEnded={handleNext}
         onPlay={() => {
+          if (playbackWatchdogRef.current) {
+            clearTimeout(playbackWatchdogRef.current);
+            playbackWatchdogRef.current = null;
+          }
+          setIsLoadingAudio(false);
           setIsPlaying(true);
           updateMediaSessionPlaybackState('playing');
           const el = audioRef.current;
@@ -1716,14 +1817,28 @@ function AppContent() {
               {audioError}
             </p>
             {currentSong && (
-              <button
-                type="button"
-                onClick={() => loadAndPlayTrack(currentSong)}
-                className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#242424] hover:bg-[#242424]/80 text-white border border-[#FF4D4D]/60 transition-colors cursor-pointer btn-lift btn-press btn-focus"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>Retry</span>
-              </button>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => loadAndPlayTrack(currentSong)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#242424] hover:bg-[#242424]/80 text-white border border-[#FF4D4D]/60 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Retry</span>
+                </button>
+                {queue.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAudioError(null);
+                      handleNext();
+                    }}
+                    className="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full bg-[#242424] hover:bg-[#242424]/80 text-white border border-white/15 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+                  >
+                    <span>Skip to next</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
           <button

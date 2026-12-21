@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    catalyst_lib::run()
+    vibestream_lib::run()
 }

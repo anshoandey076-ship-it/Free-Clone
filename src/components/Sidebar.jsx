@@ -95,7 +95,7 @@ export default function Sidebar({
                 aria-label={item.label}
                 className={`relative w-full flex items-center ${
                   collapsed ? 'justify-center px-2' : 'gap-3 px-3'
-                } py-2.5 rounded-md text-nav-link font-label font-spotify-ui transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                } py-2 rounded-md text-nav-link font-label font-spotify-ui transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                   isActive
                     ? 'bg-[#242424] text-white'
                     : 'text-[#B3B3B3] hover:text-white hover:bg-[#242424]/70'

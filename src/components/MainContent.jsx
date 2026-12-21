@@ -513,11 +513,11 @@ export default function MainContent({
               )}
 
               {searchSongs.length > 0 && (
-                <section>
-                  <h2 className="text-headline-lg font-spotify-title text-white mb-4">
+                <section className="mt-2">
+                  <h2 className="text-headline-lg font-spotify-title text-white mb-3">
                     All matching tracks
                   </h2>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3">
                     {searchSongs.map((song) => (
                       <SongCard
                         key={song.id}

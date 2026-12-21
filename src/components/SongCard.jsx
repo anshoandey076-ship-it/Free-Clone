@@ -20,14 +20,14 @@ export default function SongCard({
   return (
     <div
       onClick={() => onPlayToggle(song)}
-      className={`group relative rounded-md p-[16px] transition-colors duration-200 cursor-pointer ${
+      className={`group relative rounded-md p-3 transition-colors duration-200 cursor-pointer ${
         isCurrent
           ? 'bg-[#242424] ring-1 ring-[#1ED760]/40'
           : 'bg-[#1C1C1C] hover:bg-[#242424]'
       }`}
     >
       {/* Album Art */}
-      <div className="relative aspect-square w-full rounded-md overflow-hidden mb-3 bg-[#121212]">
+      <div className="relative aspect-square w-full rounded-md overflow-hidden mb-2.5 bg-[#121212]">
         <img
           src={song.cover}
           alt={`${song.title} album art`}
@@ -42,7 +42,7 @@ export default function SongCard({
               e.currentTarget.style.visibility = 'hidden';
             }
           }}
-          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
+          className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300 ease-out"
         />
 
         {/* Subtle bottom vignette so play button stays crisp */}
@@ -69,7 +69,7 @@ export default function SongCard({
             onPlayToggle(song);
           }}
           aria-label={isCurrent && isPlaying ? `Pause ${song.title}` : `Play ${song.title}`}
-          className={`absolute bottom-2 right-2 w-10 h-10 rounded-full bg-[#1ED760] text-[#000000] flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer btn-lift btn-press btn-focus ${
+          className={`absolute bottom-2 right-2 w-9 h-9 rounded-full bg-[#1ED760] text-[#000000] flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer btn-lift btn-press btn-focus ${
             isCurrent
               ? 'opacity-100 translate-y-0'
               : 'opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0'
@@ -89,7 +89,7 @@ export default function SongCard({
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
           <h3
-            className={`text-label-md font-label font-spotify-ui text-[13.5px] leading-snug truncate ${
+            className={`text-label-md font-label font-spotify-ui text-[13px] leading-tight truncate ${
               isCurrent ? 'text-[#1ED760]' : 'text-white'
             }`}
           >
@@ -119,7 +119,7 @@ export default function SongCard({
       </div>
 
       {/* Card Footer Quick Actions */}
-      <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-[#7C7C7C]/20">
+      <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[#7C7C7C]/20">
         <span className="chip min-w-0 overflow-hidden whitespace-nowrap text-ellipsis block flex-1 max-w-[96px]">
           {song.album && song.album !== 'Single' ? song.album : song.genre || 'Audio'}
         </span>

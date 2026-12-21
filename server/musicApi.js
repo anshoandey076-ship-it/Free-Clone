@@ -26,6 +26,10 @@ let ytPromise = null;
 let homeCache = { data: null, expiresAt: 0 };
 const metaCache = new Map();
 const inFlightExtractions = new Map();
+// Resolved upstream stream URLs (videoId -> {url,duration,title,source,expiresAt}).
+// YouTube signed URLs stay valid for hours; 15 min is safely inside that.
+const streamCandidateCache = new Map();
+const STREAM_CANDIDATE_TTL_MS = 15 * 60 * 1000;
 
 const HOME_TTL_MS = 10 * 60 * 1000;
 const AUDIO_CACHE_DIR = path.join(os.tmpdir(), 'catalyst-audio-cache');
@@ -270,7 +274,18 @@ export async function getArtistDetails(artistId) {
   };
 }
 
+function rememberStreamCandidate(videoId, candidate) {
+  streamCandidateCache.set(videoId, { ...candidate, expiresAt: Date.now() + STREAM_CANDIDATE_TTL_MS });
+  return candidate;
+}
+
 async function resolveStreamCandidate(videoId) {
+  const cached = streamCandidateCache.get(videoId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached;
+  }
+  streamCandidateCache.delete(videoId);
+
   const yt = await getInnertube();
 
   // 1. Try youtubei.js InnerTube clients in fallback order
@@ -308,7 +323,7 @@ async function resolveStreamCandidate(videoId) {
 
       const probe = await fetch(url, {
         headers: { Range: 'bytes=0-1023' },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(3000),
       });
       if (!probe.ok && probe.status !== 206) {
         const msg = `${client}(${useProg ? 'prog' : 'audio'}): upstream HTTP ${probe.status}`;
@@ -318,12 +333,12 @@ async function resolveStreamCandidate(videoId) {
       }
 
       console.log(`[musicApi] Resolved ${videoId} via ${client}/${useProg ? 'prog' : 'audio'}`);
-      return {
+      return rememberStreamCandidate(videoId, {
         url,
         duration: info.basic_info?.duration || 0,
         title: info.basic_info?.title || '',
         source: `${client}/${useProg ? 'prog' : 'audio'}`,
-      };
+      });
     } catch (err) {
       const msg = `${client}(${useProg ? 'prog' : 'audio'}): ${err.message}`;
       errors.push(msg);
@@ -350,12 +365,12 @@ async function resolveStreamCandidate(videoId) {
     const ytdlpUrl = stdout.trim().split(/\r?\n/)[0];
     if (ytdlpUrl && /^https?:\/\//.test(ytdlpUrl)) {
       console.log(`[musicApi] Resolved ${videoId} URL via yt-dlp`);
-      return {
+      return rememberStreamCandidate(videoId, {
         url: ytdlpUrl,
         duration: 0,
         title: '',
         source: 'yt-dlp',
-      };
+      });
     }
     errors.push('yt-dlp(-g): returned empty URL');
   } catch (err) {
@@ -554,7 +569,18 @@ export async function ensureAudioOnlyFile(rawVideoId) {
   return job;
 }
 
+function applyCorsHeaders(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type');
+  res.setHeader(
+    'Access-Control-Expose-Headers',
+    'Content-Range, Accept-Ranges, Content-Length, Content-Type'
+  );
+}
+
 function sendJson(res, status, payload) {
+  applyCorsHeaders(res);
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(payload));
@@ -581,14 +607,132 @@ function checkRateLimit(req) {
   return true;
 }
 
+/**
+ * Stream audio straight from the resolved upstream URL (no full-file ffmpeg
+ * download first). Forwards Range requests so seeking works, mirrors CORS,
+ * and aborts the upstream fetch when the client disconnects.
+ * Returns true if the response was handled (headers sent).
+ */
+async function proxyStreamAudio(req, res, videoId) {
+  let candidate;
+  try {
+    candidate = await resolveStreamCandidate(videoId);
+  } catch {
+    return false;
+  }
+
+  const upstreamHeaders = { 'User-Agent': 'Mozilla/5.0' };
+  if (req.headers.range) upstreamHeaders.Range = req.headers.range;
+
+  const controller = new AbortController();
+  const onClose = () => controller.abort();
+  req.on('close', onClose);
+
+  let upstream;
+  try {
+    upstream = await fetch(candidate.url, { headers: upstreamHeaders, signal: controller.signal });
+  } catch (err) {
+    req.off('close', onClose);
+    console.warn(`[musicApi] Proxy fetch failed for ${videoId}:`, err.message);
+    streamCandidateCache.delete(videoId);
+    return false;
+  }
+
+  if (!upstream.ok && upstream.status !== 206) {
+    req.off('close', onClose);
+    console.warn(`[musicApi] Proxy upstream HTTP ${upstream.status} for ${videoId}, falling back`);
+    streamCandidateCache.delete(videoId);
+    return false;
+  }
+
+  applyCorsHeaders(res);
+  res.statusCode = upstream.status;
+  const contentType = upstream.headers.get('content-type');
+  res.setHeader('Content-Type', contentType || 'audio/mp4');
+  res.setHeader('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  for (const h of ['content-length', 'content-range']) {
+    const v = upstream.headers.get(h);
+    if (v) res.setHeader(h, v);
+  }
+
+  if (!upstream.body) {
+    req.off('close', onClose);
+    res.end();
+    return true;
+  }
+
+  const { Readable } = await import('node:stream');
+  const nodeStream = Readable.fromWeb(upstream.body);
+  nodeStream.on('error', () => {
+    if (!res.writableEnded) res.end();
+  });
+  nodeStream.on('close', () => req.off('close', onClose));
+  nodeStream.pipe(res);
+  return true;
+}
+
+/** Legacy path: serve the locally extracted/cached .m4a file with Range support. */
+async function serveAudioFile(req, res, videoId) {
+  const { filePath, size } = await ensureAudioOnlyFile(videoId);
+  const rangeHeader = req.headers.range;
+
+  applyCorsHeaders(res);
+  res.setHeader('Content-Type', 'audio/mp4');
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+
+  if (rangeHeader) {
+    const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
+    const start = match?.[1] ? parseInt(match[1], 10) : 0;
+    const end = match?.[2] ? Math.min(parseInt(match[2], 10), size - 1) : size - 1;
+
+    if (start >= size || start > end || Number.isNaN(start)) {
+      res.statusCode = 416;
+      res.setHeader('Content-Range', `bytes */${size}`);
+      return res.end();
+    }
+
+    res.statusCode = 206;
+    res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+    res.setHeader('Content-Length', end - start + 1);
+    const stream = fs.createReadStream(filePath, { start, end });
+    req.on('close', () => stream.destroy());
+    return stream.pipe(res);
+  }
+
+  res.statusCode = 200;
+  res.setHeader('Content-Length', size);
+  const stream = fs.createReadStream(filePath);
+  req.on('close', () => stream.destroy());
+  return stream.pipe(res);
+}
+
 export function createMusicApiMiddleware() {
   return async function musicApiMiddleware(req, res, next) {
+    // Cheap liveness/warm-up endpoint (also used by the Vite dev middleware).
+    if (req.url && (req.url === '/health' || req.url.startsWith('/health?'))) {
+      applyCorsHeaders(res);
+      return sendJson(res, 200, {
+        ok: true,
+        service: 'vibestream-audio-api',
+        version: '1.0.0',
+        uptime: Math.round(process.uptime()),
+      });
+    }
+
     if (!req.url?.startsWith('/api/')) {
       return next();
     }
 
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    applyCorsHeaders(res);
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      return res.end();
+    }
 
     if (!checkRateLimit(req)) {
       return sendJson(res, 429, { error: 'Too many requests. Please slow down.' });
@@ -650,13 +794,28 @@ export function createMusicApiMiddleware() {
       if (pathname === '/api/audio-info') {
         const id = reqUrl.searchParams.get('id');
         if (!id) return sendJson(res, 400, { error: 'Missing video id' });
-        const audio = await ensureAudioOnlyFile(id);
-        return sendJson(res, 200, {
-          id,
-          duration: audio.duration,
-          mimeType: 'audio/mp4',
-          streamUrl: `/api/audio?id=${encodeURIComponent(id)}`,
-        });
+        // Fast path: resolve a playable upstream URL only (seconds), instead of
+        // blocking on a full ffmpeg download+extract of the track (tens of
+        // seconds) before the player can even start.
+        try {
+          const candidate = await resolveStreamCandidate(sanitizeId(id));
+          return sendJson(res, 200, {
+            id,
+            duration: candidate.duration || 0,
+            mimeType: 'audio/mp4',
+            streamUrl: `/api/audio?id=${encodeURIComponent(id)}`,
+          });
+        } catch (resolveErr) {
+          // Fall back to the extracted-file path, which has its own yt-dlp pipe.
+          console.warn(`[musicApi] audio-info fast resolve failed for ${id}, using extracted file:`, resolveErr.message);
+          const audio = await ensureAudioOnlyFile(id);
+          return sendJson(res, 200, {
+            id,
+            duration: audio.duration,
+            mimeType: 'audio/mp4',
+            streamUrl: `/api/audio?id=${encodeURIComponent(id)}`,
+          });
+        }
       }
 
       if (pathname === '/api/audio') {
@@ -666,39 +825,14 @@ export function createMusicApiMiddleware() {
           return res.end('Missing video id');
         }
 
-        const { filePath, size } = await ensureAudioOnlyFile(id);
-        const rangeHeader = req.headers.range;
-
-        res.setHeader('Content-Type', 'audio/mp4');
-        res.setHeader('Accept-Ranges', 'bytes');
-        res.setHeader('Cache-Control', 'public, max-age=3600');
-
-        if (rangeHeader) {
-          const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
-          const start = match?.[1] ? parseInt(match[1], 10) : 0;
-          const end = match?.[2]
-            ? Math.min(parseInt(match[2], 10), size - 1)
-            : size - 1;
-
-          if (start >= size || start > end || Number.isNaN(start)) {
-            res.statusCode = 416;
-            res.setHeader('Content-Range', `bytes */${size}`);
-            return res.end();
-          }
-
-          res.statusCode = 206;
-          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
-          res.setHeader('Content-Length', end - start + 1);
-          const stream = fs.createReadStream(filePath, { start, end });
-          req.on('close', () => stream.destroy());
-          return stream.pipe(res);
-        }
-
-        res.statusCode = 200;
-        res.setHeader('Content-Length', size);
-        const stream = fs.createReadStream(filePath);
-        req.on('close', () => stream.destroy());
-        return stream.pipe(res);
+        // Preferred: proxy the upstream stream directly so playback starts
+        // immediately. Fall back to the extracted cached file if needed.
+        const proxied = await proxyStreamAudio(req, res, sanitizeId(id)).catch((err) => {
+          console.warn(`[musicApi] Audio proxy failed for ${id}:`, err.message);
+          return false;
+        });
+        if (proxied || res.headersSent) return;
+        return serveAudioFile(req, res, id);
       }
 
       return next();

@@ -35,7 +35,7 @@ app.use((_req, res, next) => {
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
-    service: 'catalyst-audio-api',
+    service: 'vibestream-audio-api',
     version: '1.0.0',
     uptime: Math.round(process.uptime()),
   });
@@ -56,7 +56,7 @@ if (process.env.SERVE_STATIC === 'true') {
 }
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`[Catalyst Audio Server] Listening on http://${HOST}:${PORT}`);
+  console.log(`[VibeStream Audio Server] Listening on http://${HOST}:${PORT}`);
   console.log(
     '  Endpoints: /health, /api/home, /api/search, /api/artist, /api/podcasts, /api/podcast, /api/audio-info, /api/audio'
   );
