@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Play, Pause, Heart, ListPlus, Check, Loader2 } from 'lucide-react';
+import React from 'react';
+import { Play, Pause, Heart, Loader2 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import SongContextMenu from './SongContextMenu';
 
 export default function SongCard({
   song,
@@ -13,48 +14,50 @@ export default function SongCard({
   onToggleLike,
   onSelectArtist,
   onAddToPlaylist,
+  onAddToQueue,
+  onPlayNext,
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [addedId, setAddedId] = useState(null);
-
-  const handleAdd = (e, playlistId) => {
-    e.stopPropagation();
-    onAddToPlaylist(playlistId, song);
-    setAddedId(playlistId);
-    setTimeout(() => {
-      setAddedId(null);
-      setMenuOpen(false);
-    }, 650);
-  };
-
   return (
     <div
       onClick={() => onPlayToggle(song)}
-      className={`group relative rounded-xl p-3 sm:p-3.5 transition-all duration-200 cursor-pointer border ${
+      className={`group relative rounded-md p-[16px] transition-colors duration-200 cursor-pointer ${
         isCurrent
-          ? 'bg-[#242424] border-[#1DB954]/40 shadow-lg shadow-black/40'
-          : 'bg-[#181818] hover:bg-[#242424] border-white/5 hover:border-white/10'
+          ? 'bg-[#242424] ring-1 ring-[#1ED760]/40'
+          : 'bg-[#1C1C1C] hover:bg-[#242424]'
       }`}
     >
       {/* Album Art */}
-      <div className="relative aspect-square w-full rounded-lg overflow-hidden mb-3 shadow-lg bg-[#121212]">
+      <div className="relative aspect-square w-full rounded-md overflow-hidden mb-3 bg-[#121212]">
         <img
           src={song.cover}
           alt={`${song.title} album art`}
           loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
           onError={(e) => {
-            const fb = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
-            if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+            if (!e.currentTarget.dataset.fallback) {
+              e.currentTarget.dataset.fallback = '1';
+              e.currentTarget.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
+            } else {
+              e.currentTarget.style.visibility = 'hidden';
+            }
           }}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
+        />
+
+        {/* Subtle bottom vignette so play button stays crisp */}
+        <div
+          className={`absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent transition-opacity duration-200 ${
+            isCurrent ? 'opacity-100' : 'opacity-60 sm:opacity-0 sm:group-hover:opacity-100'
+          }`}
         />
 
         {/* Playing Equalizer Badge */}
         {isCurrent && isPlaying && !isLoadingAudio && (
-          <div className="absolute top-2.5 left-2.5 bg-black/75 backdrop-blur-xs px-2 py-1 rounded-full flex items-end gap-0.5 h-6">
-            <span className="w-0.5 h-3 bg-[#1DB954] rounded-full animate-eq-1" />
-            <span className="w-0.5 h-3.5 bg-[#1DB954] rounded-full animate-eq-2" />
-            <span className="w-0.5 h-2.5 bg-[#1DB954] rounded-full animate-eq-3" />
+          <div className="absolute top-2 left-2 bg-[#121212]/90 border border-[#1ED760]/40 px-2 py-1 rounded-full flex items-end gap-0.5 h-6">
+            <span className="w-0.5 h-3 bg-[#1ED760] rounded-full animate-eq-1" />
+            <span className="w-0.5 h-3.5 bg-[#1ED760] rounded-full animate-eq-2" />
+            <span className="w-0.5 h-2.5 bg-[#1ED760] rounded-full animate-eq-3" />
           </div>
         )}
 
@@ -66,18 +69,18 @@ export default function SongCard({
             onPlayToggle(song);
           }}
           aria-label={isCurrent && isPlaying ? `Pause ${song.title}` : `Play ${song.title}`}
-          className={`absolute bottom-2.5 right-2.5 w-11 h-11 rounded-full bg-[#1DB954] hover:bg-[#1ED760] text-black flex items-center justify-center shadow-xl shadow-black/60 transition-all duration-200 hover:scale-105 cursor-pointer ${
+          className={`absolute bottom-2 right-2 w-10 h-10 rounded-full bg-[#1ED760] text-[#000000] flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer btn-lift btn-press btn-focus ${
             isCurrent
               ? 'opacity-100 translate-y-0'
               : 'opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0'
           }`}
         >
           {isCurrent && isLoadingAudio ? (
-            <Loader2 className="w-5 h-5 animate-spin text-black" />
+            <Loader2 className="w-5 h-5 animate-spin text-[#000000]" />
           ) : isCurrent && isPlaying ? (
-            <Pause className="w-5 h-5 fill-black" />
+            <Pause className="w-5 h-5 fill-[#000000]" />
           ) : (
-            <Play className="w-5 h-5 fill-black ml-0.5" />
+            <Play className="w-5 h-5 fill-[#000000] ml-0.5" />
           )}
         </button>
       </div>
@@ -86,8 +89,8 @@ export default function SongCard({
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
           <h3
-            className={`font-semibold text-sm truncate ${
-              isCurrent ? 'text-[#1DB954]' : 'text-white'
+            className={`text-label-md font-label font-spotify-ui text-[13.5px] leading-snug truncate ${
+              isCurrent ? 'text-[#1ED760]' : 'text-white'
             }`}
           >
             {song.title}
@@ -106,7 +109,7 @@ export default function SongCard({
               e.stopPropagation();
               onSelectArtist(song.artistId);
             }}
-            className="text-xs text-[#B3B3B3] hover:text-white hover:underline truncate block max-w-full mt-0.5 text-left cursor-pointer"
+            className="text-xs text-[#B3B3B3] hover:text-white hover:underline truncate block max-w-full mt-0.5 text-left cursor-pointer btn-lift btn-press btn-focus"
           >
             {song.artist}
           </button>
@@ -116,12 +119,12 @@ export default function SongCard({
       </div>
 
       {/* Card Footer Quick Actions */}
-      <div className="flex items-center justify-between mt-3 pt-2 border-t border-white/5">
-        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/5 text-[#B3B3B3] truncate max-w-[110px]">
+      <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-[#7C7C7C]/20">
+        <span className="chip min-w-0 overflow-hidden whitespace-nowrap text-ellipsis block flex-1 max-w-[96px]">
           {song.album && song.album !== 'Single' ? song.album : song.genre || 'Audio'}
         </span>
 
-        <div className="flex items-center gap-1 relative">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -129,59 +132,32 @@ export default function SongCard({
               onToggleLike(song);
             }}
             aria-label={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
-            className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
           >
             <Heart
-              className={`w-4 h-4 ${
-                isLiked ? 'text-[#1DB954] fill-[#1DB954]' : 'text-[#B3B3B3] hover:text-white'
+              className={`w-4 h-4 transition-transform active:scale-125 ${
+                isLiked
+                  ? 'text-[#1ED760] fill-[#1ED760]'
+                  : 'text-[#B3B3B3] hover:text-white'
               }`}
             />
           </button>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen((prev) => !prev);
-            }}
-            aria-label="Add to playlist"
-            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <ListPlus className="w-4 h-4" />
-          </button>
-
-          {menuOpen && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="absolute right-0 bottom-8 z-30 w-48 bg-[#282828] border border-white/10 rounded-lg shadow-2xl p-1.5 text-xs"
-            >
-              <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#B3B3B3]">
-                Add to playlist
-              </p>
-              {playlists.length === 0 ? (
-                <p className="px-2 py-1.5 text-[#B3B3B3]">No playlists created</p>
-              ) : (
-                playlists.map((pl) => {
-                  const alreadyIn = pl.songIds.includes(song.id);
-                  return (
-                    <button
-                      key={pl.id}
-                      type="button"
-                      onClick={(e) => handleAdd(e, pl.id)}
-                      className="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-white/10 text-left text-white cursor-pointer"
-                    >
-                      <span className="truncate">{pl.name}</span>
-                      {(alreadyIn || addedId === pl.id) && (
-                        <Check className="w-3.5 h-3.5 text-[#1DB954] shrink-0" />
-                      )}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          )}
+          <SongContextMenu
+            song={song}
+            isLiked={isLiked}
+            playlists={playlists}
+            onAddToQueue={onAddToQueue}
+            onPlayNext={onPlayNext}
+            onAddToPlaylist={onAddToPlaylist}
+            onSelectArtist={onSelectArtist}
+            onToggleLike={onToggleLike}
+          />
         </div>
       </div>
     </div>
   );
 }
+
+
+

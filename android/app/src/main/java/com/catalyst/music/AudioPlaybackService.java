@@ -1,4 +1,4 @@
-package com.vibestream.music;
+package com.catalyst.music;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -19,7 +19,7 @@ import androidx.core.app.NotificationCompat;
  * notification and partial wake lock so audio continues when the screen locks.
  */
 public class AudioPlaybackService extends Service {
-    private static final String CHANNEL_ID = "vibestream_playback_channel";
+    private static final String CHANNEL_ID = "catalyst_playback_channel";
     private static final int NOTIFICATION_ID = 1001;
     private PowerManager.WakeLock wakeLock;
 
@@ -30,7 +30,7 @@ public class AudioPlaybackService extends Service {
 
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VibeStream::AudioWakeLock");
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Catalyst::AudioWakeLock");
             wakeLock.setReferenceCounted(false);
             if (!wakeLock.isHeld()) {
                 wakeLock.acquire();
@@ -52,7 +52,7 @@ public class AudioPlaybackService extends Service {
         );
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("VibeStream")
+                .setContentTitle("Catalyst")
                 .setContentText("Background audio playback is enabled")
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentIntent(pendingIntent)
@@ -93,7 +93,7 @@ public class AudioPlaybackService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "VibeStream Audio Playback",
+                    "Catalyst Audio Playback",
                     NotificationManager.IMPORTANCE_LOW
             );
             channel.setDescription("Keeps music playing in the background when the screen is locked.");
@@ -104,4 +104,5 @@ public class AudioPlaybackService extends Service {
             }
         }
     }
+}
 }

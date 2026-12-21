@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "VibeStream",
+  "productName": "Catalyst",
   "version": "1.0.0",
-  "identifier": "com.vibestream.music",
+  "identifier": "com.catalyst.music",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:3001",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "VibeStream — Modern Dark Music Player",
+        "title": "Catalyst — Modern Dark Music Player",
         "width": 1280,
         "height": 800,
         "minWidth": 380,
@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' https://vibestream-audio-api.onrender.com http://127.0.0.1:3002 https://*.supabase.co https://*.ytimg.com https://*.googleusercontent.com data: blob:; media-src 'self' https://vibestream-audio-api.onrender.com http://127.0.0.1:3002 https: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://vibestream-audio-api.onrender.com http://127.0.0.1:3002 https://*.supabase.co wss://*.supabase.co https:"
+      "csp": "default-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:3002 https://*.supabase.co https://*.ytimg.com https://*.googleusercontent.com data: blob:; media-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:3002 https: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:3002 https://*.supabase.co wss://*.supabase.co https:"
     }
   },
   "bundle": {

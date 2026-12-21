@@ -3,7 +3,7 @@ export const INITIAL_PLAYLISTS = [
     id: 'pl-1',
     name: 'My Favorites',
     description: 'Save songs from live search or trending hits here.',
-    accent: '#1DB954',
+    accent: '#1ED760',
     songIds: [],
   },
 ];
@@ -14,3 +14,7 @@ export function formatTime(seconds) {
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
+
+
+
+

@@ -20,18 +20,34 @@ import {
   updateMediaSessionPosition,
   registerMediaSessionHandlers,
 } from './lib/mediaSession';
+import { parsePathname, viewToPath, getPageTitle, getPageDescription } from './lib/routes';
+import { ThemeProvider } from './components/ThemeProvider';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import MainContent from './components/MainContent';
 import PlayerBar from './components/PlayerBar';
 import PlaylistModal from './components/PlaylistModal';
 import AuthModal from './components/AuthModal';
+import QueuePanel from './components/QueuePanel';
+import EqualizerPanel from './components/EqualizerPanel';
+import NowPlayingFullscreen from './components/NowPlayingFullscreen';
+import NowPlayingPanel from './components/NowPlayingPanel';
+import LyricsPanel from './components/LyricsPanel';
+import ShareSheet from './components/ShareSheet';
+import OnboardingModal from './components/OnboardingModal';
+import Footer from './components/Footer';
+import NotFound from './components/NotFound';
 
 const STORAGE_KEYS = {
-  LIKED: 'vibestream_liked_songs_v2',
-  PLAYLISTS: 'vibestream_playlists_v2',
-  TRACKS: 'vibestream_tracks_cache_v2',
-  SEARCH_HISTORY: 'vibestream_search_history_v1',
+  LIKED: 'catalyst_liked_songs_v2',
+  PLAYLISTS: 'catalyst_playlists_v2',
+  TRACKS: 'catalyst_tracks_cache_v2',
+  SEARCH_HISTORY: 'catalyst_search_history_v1',
+  RECENTLY_PLAYED: 'vibestream_recently_played_v1',
+  FOLLOWED_ARTISTS: 'vibestream_followed_artists_v1',
+  SAVED_EPISODES: 'vibestream_saved_episodes_v1',
+  EPISODE_PROGRESS: 'vibestream_episode_progress_v1',
+  PREFS: 'vibestream_prefs_v1',
 };
 
 const MAX_SEARCH_HISTORY = 10;
@@ -45,9 +61,50 @@ function readStorage(key, fallback) {
   }
 }
 
-export default function App() {
-  const [activeView, setActiveView] = useState({ type: 'home' });
-  const [searchQuery, setSearchQuery] = useState('');
+function AppContent() {
+  const [navHistory, setNavHistory] = useState(() => {
+    const initial =
+      typeof window !== 'undefined'
+        ? parsePathname(window.location.pathname, window.location.search)
+        : { type: 'home' };
+    return { stack: [initial], index: 0 };
+  });
+  const activeView = navHistory.stack[navHistory.index] || { type: 'home' };
+  const canGoBack = navHistory.index > 0;
+  const canGoForward = navHistory.index < navHistory.stack.length - 1;
+
+  const setActiveView = useCallback((viewOrUpdater) => {
+    setNavHistory((prev) => {
+      const current = prev.stack[prev.index] || { type: 'home' };
+      const nextView =
+        typeof viewOrUpdater === 'function' ? viewOrUpdater(current) : viewOrUpdater;
+      if (!nextView) return prev;
+      if (
+        current.type === nextView.type &&
+        (current.id || null) === (nextView.id || null) &&
+        (current.slug || null) === (nextView.slug || null) &&
+        (current.page || null) === (nextView.page || null)
+      ) {
+        return prev;
+      }
+      const trimmed = prev.stack.slice(0, prev.index + 1);
+      const nextStack = [...trimmed, nextView].slice(-30);
+      if (typeof window !== 'undefined') {
+        const nextPath = viewToPath(nextView);
+        const currentFull = `${window.location.pathname}${window.location.search}`;
+        if (nextPath !== currentFull) {
+          window.history.pushState(nextView, '', nextPath);
+        }
+      }
+      return { stack: nextStack, index: nextStack.length - 1 };
+    });
+  }, []);
+
+  const [searchQuery, setSearchQuery] = useState(() =>
+    typeof window !== 'undefined' && window.location.pathname === '/search'
+      ? new URLSearchParams(window.location.search).get('q') || ''
+      : ''
+  );
   const [searchHistory, setSearchHistory] = useState(() =>
     readStorage(STORAGE_KEYS.SEARCH_HISTORY, [])
   );
@@ -57,26 +114,47 @@ export default function App() {
 
   // Supabase Auth & Cloud Sync state
   const [user, setUser] = useState(null);
-  const [syncStatus, setSyncStatus] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'error'
+  const [syncStatus, setSyncStatus] = useState('idle');
   const [syncError, setSyncError] = useState(null);
   const activeUserIdRef = useRef(null);
 
-  // Live catalog state from YouTube Music API
+  // Live catalog state from Music & Podcast API
   const [trendingSongs, setTrendingSongs] = useState([]);
   const [popularArtists, setPopularArtists] = useState([]);
+  const [popularPodcasts, setPopularPodcasts] = useState([]);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState(null);
 
-  const [searchResults, setSearchResults] = useState({ songs: [], artists: [] });
+  const [searchResults, setSearchResults] = useState({
+    songs: [],
+    artists: [],
+    podcasts: [],
+  });
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState(null);
 
   const [artistDetail, setArtistDetail] = useState(null);
   const [artistLoading, setArtistLoading] = useState(false);
 
-  // Persisted user data & track metadata dictionary
+  const [podcastDetail, setPodcastDetail] = useState(null);
+  const [podcastLoading, setPodcastLoading] = useState(false);
+  const [podcastError, setPodcastError] = useState(null);
+
+  // Persisted user data & preferences
   const [trackMap, setTrackMap] = useState(() => readStorage(STORAGE_KEYS.TRACKS, {}));
   const [likedIds, setLikedIds] = useState(() => readStorage(STORAGE_KEYS.LIKED, []));
+  const [followedArtistIds, setFollowedArtistIds] = useState(() =>
+    readStorage(STORAGE_KEYS.FOLLOWED_ARTISTS, [])
+  );
+  const [savedEpisodes, setSavedEpisodes] = useState(() =>
+    readStorage(STORAGE_KEYS.SAVED_EPISODES, [])
+  );
+  const [episodeProgress, setEpisodeProgress] = useState(() =>
+    readStorage(STORAGE_KEYS.EPISODE_PROGRESS, {})
+  );
+  const [prefs, setPrefs] = useState(() =>
+    readStorage(STORAGE_KEYS.PREFS, { audioQuality: 'auto', playbackRate: 1 })
+  );
   const [playlists, setPlaylists] = useState(() =>
     readStorage(STORAGE_KEYS.PLAYLISTS, INITIAL_PLAYLISTS)
   );
@@ -85,6 +163,7 @@ export default function App() {
   const audioRef = useRef(null);
   const playRequestIdRef = useRef(0);
   const lastMediaPosSyncRef = useRef(0);
+  const lastEpisodeSaveRef = useRef(0);
 
   const [queue, setQueue] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -96,7 +175,27 @@ export default function App() {
   const [volume, setVolume] = useState(0.75);
   const [isMuted, setIsMuted] = useState(false);
   const [isShuffle, setIsShuffle] = useState(false);
-  const [repeatMode, setRepeatMode] = useState('all'); // 'off' | 'all' | 'one'
+  const [repeatMode, setRepeatMode] = useState('all');
+
+  // New feature states
+  const [queuePanelOpen, setQueuePanelOpen] = useState(false);
+  const [equalizerOpen, setEqualizerOpen] = useState(false);
+  const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
+  const [nowPlayingPanelOpen, setNowPlayingPanelOpen] = useState(true);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [recentlyPlayed, setRecentlyPlayed] = useState(() =>
+    readStorage(STORAGE_KEYS.RECENTLY_PLAYED, [])
+  );
+  const [toastMsg, setToastMsg] = useState(null);
+  const toastTimerRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState({ type: null, data: null });
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [sleepTimer, setSleepTimer] = useState(null);
+  const [sleepTimerRemaining, setSleepTimerRemaining] = useState(0);
+  const sleepTimerRef = useRef(null);
 
   const currentSong = queue[currentIndex] || null;
 
@@ -120,61 +219,158 @@ export default function App() {
     if (user) return;
     try {
       localStorage.setItem(STORAGE_KEYS.LIKED, JSON.stringify(likedIds));
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [likedIds, user]);
 
   useEffect(() => {
     if (user) return;
     try {
       localStorage.setItem(STORAGE_KEYS.PLAYLISTS, JSON.stringify(playlists));
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [playlists, user]);
 
   useEffect(() => {
     if (user) return;
     try {
       localStorage.setItem(STORAGE_KEYS.TRACKS, JSON.stringify(trackMap));
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [trackMap, user]);
 
-  // Persist recent search history locally for all users
   useEffect(() => {
     try {
-      localStorage.setItem(
-        STORAGE_KEYS.SEARCH_HISTORY,
-        JSON.stringify(searchHistory)
-      );
-    } catch {
-      // ignore
-    }
+      localStorage.setItem(STORAGE_KEYS.SEARCH_HISTORY, JSON.stringify(searchHistory));
+    } catch {}
   }, [searchHistory]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.RECENTLY_PLAYED, JSON.stringify(recentlyPlayed));
+    } catch {}
+  }, [recentlyPlayed]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.FOLLOWED_ARTISTS, JSON.stringify(followedArtistIds));
+    } catch {}
+  }, [followedArtistIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SAVED_EPISODES, JSON.stringify(savedEpisodes));
+    } catch {}
+  }, [savedEpisodes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.EPISODE_PROGRESS, JSON.stringify(episodeProgress));
+    } catch {}
+  }, [episodeProgress]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.PREFS, JSON.stringify(prefs));
+    } catch {}
+  }, [prefs]);
+
+  // Keep document title, meta description, and Open Graph tags synced with URL routes
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const activePlaylist =
+      activeView.type === 'playlist'
+        ? playlists.find((p) => p.id === activeView.id)
+        : null;
+    const meta = {
+      playlistName: activePlaylist?.name,
+      artistName: activeView.type === 'artist' ? artistDetail?.artist?.name : undefined,
+      showTitle: activeView.type === 'show' ? podcastDetail?.show?.title : undefined,
+    };
+    const title = getPageTitle(activeView, meta);
+    const description = getPageDescription(activeView, meta);
+    document.title = title;
+
+    const setMeta = (selector, attr, key, value) => {
+      let el = document.querySelector(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', value);
+    };
+    setMeta('meta[name="description"]', 'name', 'description', description);
+    setMeta('meta[property="og:title"]', 'property', 'og:title', title);
+    setMeta('meta[property="og:description"]', 'property', 'og:description', description);
+  }, [activeView, playlists, artistDetail, podcastDetail]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = parsePathname(window.location.pathname, window.location.search);
+      setNavHistory((prev) => ({
+        stack: [...prev.stack.slice(0, prev.index + 1), next].slice(-30),
+        index: Math.min(prev.index + 1, 29),
+      }));
+      if (next.type === 'search') {
+        setSearchQuery(next.query || '');
+      } else {
+        setSearchQuery('');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const showToast = useCallback((msg) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 2400);
+  }, []);
+
   const saveSearchQuery = useCallback((rawQuery) => {
-    const q = (rawQuery || '').trim();
+    const q = String(rawQuery || '').trim();
     if (!q) return;
     setSearchHistory((prev) => {
-      const filtered = prev.filter(
-        (item) => item.toLowerCase() !== q.toLowerCase()
-      );
+      const filtered = prev.filter((item) => item.toLowerCase() !== q.toLowerCase());
       return [q, ...filtered].slice(0, MAX_SEARCH_HISTORY);
     });
   }, []);
 
   const removeSearchHistoryItem = useCallback((target) => {
-    setSearchHistory((prev) =>
-      prev.filter((item) => item.toLowerCase() !== target.toLowerCase())
-    );
+    setSearchHistory((prev) => prev.filter((item) => item !== target));
   }, []);
 
   const clearSearchHistory = useCallback(() => {
     setSearchHistory([]);
+    showToast('Search history cleared');
+  }, [showToast]);
+
+  const recordRecentlyPlayed = useCallback((song) => {
+    if (!song?.id) return;
+    setRecentlyPlayed((prev) => {
+      const filtered = prev.filter((item) => item?.id !== song.id);
+      return [song, ...filtered].slice(0, 12);
+    });
   }, []);
+
+  // Sleep timer countdown + pause on expiry
+  useEffect(() => {
+    if (!sleepTimer) return;
+    if (sleepTimerRemaining <= 0) {
+      const audio = audioRef.current;
+      if (audio) audio.pause();
+      setIsPlaying(false);
+      setSleepTimer(null);
+      return;
+    }
+    sleepTimerRef.current = setInterval(() => {
+      setSleepTimerRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => {
+      if (sleepTimerRef.current) {
+        clearInterval(sleepTimerRef.current);
+        sleepTimerRef.current = null;
+      }
+    };
+  }, [sleepTimer, sleepTimerRemaining <= 0]);
 
   // Helper to sync user's cloud library cleanly
   const formatSyncError = useCallback((err) => formatSupabaseError(err), []);
@@ -212,7 +408,7 @@ export default function App() {
     [formatSyncError]
   );
 
-  // Subscribe to Supabase auth session changes (single source of truth to prevent refresh race)
+  // Subscribe to Supabase auth session changes
   const hadInitialAuthRef = useRef(false);
   useEffect(() => {
     if (!supabase) return;
@@ -230,7 +426,6 @@ export default function App() {
         activeUserIdRef.current = nextUser?.id || null;
         setUser(nextUser);
         if (nextUser) {
-          // On page load/refresh, always fetch authoritative state from Supabase
           syncFromCloud(nextUser, false);
         }
         return;
@@ -240,7 +435,6 @@ export default function App() {
         activeUserIdRef.current = nextUser.id;
         setUser(nextUser);
         if (nextUser.id !== prevId) {
-          // Merge guest localStorage only on an explicit new sign-in
           syncFromCloud(nextUser, hadInitialAuthRef.current && !prevId);
         }
         return;
@@ -285,8 +479,10 @@ export default function App() {
       const data = await res.json();
       const tSongs = data.trendingSongs || [];
       const pArtists = data.popularArtists || [];
+      const pPodcasts = data.popularPodcasts || [];
       setTrendingSongs(tSongs);
       setPopularArtists(pArtists);
+      setPopularPodcasts(pPodcasts);
       cacheTracks(tSongs);
       setQueue((prev) => (prev.length === 0 ? tSongs : prev));
     } catch (err) {
@@ -303,8 +499,11 @@ export default function App() {
   // Live debounced search when typing in top search bar
   useEffect(() => {
     const q = searchQuery.trim();
+    if (q) {
+      setActiveView((prev) => (prev.type === 'search' ? prev : { type: 'search' }));
+    }
     if (!q) {
-      setSearchResults({ songs: [], artists: [] });
+      setSearchResults({ songs: [], artists: [], podcasts: [] });
       setSearchError(null);
       setSearchLoading(false);
       return;
@@ -323,7 +522,8 @@ export default function App() {
         const data = await res.json();
         const sList = data.songs || [];
         const aList = data.artists || [];
-        setSearchResults({ songs: sList, artists: aList });
+        const pList = data.podcasts || [];
+        setSearchResults({ songs: sList, artists: aList, podcasts: pList });
         cacheTracks(sList);
         if (q.length >= 2) {
           saveSearchQuery(q);
@@ -375,7 +575,30 @@ export default function App() {
     };
   }, [activeView, cacheTracks]);
 
-  // Sync HTML5 <audio> volume & mute
+  // Fetch podcast show & episodes when viewing /show/:id
+  const loadPodcastShow = useCallback(async (showId) => {
+    if (!showId) return;
+    setPodcastLoading(true);
+    setPodcastError(null);
+    setPodcastDetail(null);
+    try {
+      const res = await fetch(apiUrl(`/api/podcast?id=${encodeURIComponent(showId)}`));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setPodcastDetail(data);
+    } catch (err) {
+      setPodcastError(err.message || 'Unable to load podcast feed');
+    } finally {
+      setPodcastLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeView.type !== 'show' || !activeView.id) return;
+    loadPodcastShow(activeView.id);
+  }, [activeView.type, activeView.id, loadPodcastShow]);
+
+  // Sync HTML5 <audio> volume, mute, and podcast playback rate
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -383,7 +606,13 @@ export default function App() {
     audio.muted = isMuted;
   }, [volume, isMuted]);
 
-  // Core audio-only stream loader & player
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.playbackRate = currentSong?.type === 'episode' ? prefs.playbackRate || 1 : 1;
+  }, [currentSong, prefs.playbackRate]);
+
+  // Core audio stream loader & player (supports both YouTube tracks and direct podcast RSS enclosures)
   const loadAndPlayTrack = useCallback(
     async (song) => {
       const audio = audioRef.current;
@@ -392,43 +621,56 @@ export default function App() {
       const reqId = ++playRequestIdRef.current;
       setIsLoadingAudio(true);
       setAudioError(null);
-      setCurrentTime(0);
+      const savedPos = song.type === 'episode' ? episodeProgress[song.id] || 0 : 0;
+      setCurrentTime(savedPos);
       setDuration(song.duration || 0);
       audio.pause();
 
       try {
-        const infoRes = await fetch(
-          apiUrl(`/api/audio-info?id=${encodeURIComponent(song.id)}`)
-        );
-        if (reqId !== playRequestIdRef.current) return;
-        if (!infoRes.ok) {
-          let reason = `HTTP ${infoRes.status}`;
-          try {
-            const errBody = await infoRes.json();
-            if (errBody?.error) reason = errBody.error;
-          } catch {
-            const txt = await infoRes.text().catch(() => '');
-            if (txt) reason = txt.slice(0, 180);
+        let streamTarget = '';
+        if (song.type === 'episode' && song.streamUrl) {
+          streamTarget = song.streamUrl;
+        } else {
+          const infoRes = await fetch(
+            apiUrl(`/api/audio-info?id=${encodeURIComponent(song.id)}`)
+          );
+          if (reqId !== playRequestIdRef.current) return;
+          if (!infoRes.ok) {
+            let reason = `HTTP ${infoRes.status}`;
+            try {
+              const errBody = await infoRes.json();
+              if (errBody?.error) reason = errBody.error;
+            } catch {
+              const txt = await infoRes.text().catch(() => '');
+              if (txt) reason = txt.slice(0, 180);
+            }
+            throw new Error(`Unable to load audio: ${reason}`);
           }
-          throw new Error(`Failed to extract audio stream: ${reason}`);
-        }
-        const info = await infoRes.json();
-        if (reqId !== playRequestIdRef.current) return;
+          const info = await infoRes.json();
+          if (reqId !== playRequestIdRef.current) return;
 
-        if (!info?.streamUrl) {
-          throw new Error('Server did not return a valid /api/audio stream URL.');
+          if (!info?.streamUrl) {
+            throw new Error('Server did not return a valid audio stream URL.');
+          }
+          if (info.duration > 0) {
+            setDuration(info.duration);
+            cacheTracks([{ ...song, duration: info.duration }]);
+          }
+          streamTarget = apiUrl(info.streamUrl);
         }
 
-        if (info.duration > 0) {
-          setDuration(info.duration);
-          cacheTracks([{ ...song, duration: info.duration }]);
-        }
-
-        audio.setAttribute('src', apiUrl(info.streamUrl));
+        audio.setAttribute('src', streamTarget);
+        audio.playbackRate = song.type === 'episode' ? prefs.playbackRate || 1 : 1;
         audio.load();
+        if (savedPos > 2) {
+          try {
+            audio.currentTime = savedPos;
+          } catch {}
+        }
         await audio.play();
         if (reqId !== playRequestIdRef.current) return;
         setIsPlaying(true);
+        recordRecentlyPlayed(song);
       } catch (err) {
         if (reqId !== playRequestIdRef.current) return;
         if (err?.name === 'AbortError') return;
@@ -440,7 +682,7 @@ export default function App() {
         }
       }
     },
-    [cacheTracks]
+    [cacheTracks, episodeProgress, prefs.playbackRate, recordRecentlyPlayed]
   );
 
   const handleTogglePlay = useCallback(async () => {
@@ -466,19 +708,71 @@ export default function App() {
     }
   }, [currentSong, isPlaying, loadAndPlayTrack]);
 
-  // Spacebar shortcut when not typing
+  const handleSkipBy = useCallback(
+    (deltaSeconds) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const maxDur =
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration
+          : duration || audio.currentTime + Math.abs(deltaSeconds);
+      const next = Math.max(0, Math.min(maxDur, audio.currentTime + deltaSeconds));
+      audio.currentTime = next;
+      setCurrentTime(next);
+    },
+    [duration]
+  );
+
+  // Global Keyboard Shortcuts: Space, /, M, J/L (-15s/+15s), ?, Ctrl+ArrowRight/Left
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const isTyping =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        document.activeElement?.isContentEditable;
+
+      if (e.key === '/' && !isTyping && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if (e.ctrlKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        mediaCallbacksRef.current.handleNext?.();
+        return;
+      }
+
+      if (e.ctrlKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        mediaCallbacksRef.current.handlePrev?.();
+        return;
+      }
+
+      if (isTyping) return;
+
       if (e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setIsMuted((m) => !m);
+      } else if (e.key === 'j' || e.key === 'J') {
+        e.preventDefault();
+        handleSkipBy(-15);
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        handleSkipBy(15);
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setActiveView({ type: 'support' });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleTogglePlay]);
+  }, [handleTogglePlay, handleSkipBy, setActiveView]);
 
   const handleNext = useCallback(() => {
     if (queue.length === 0) return;
@@ -614,6 +908,94 @@ export default function App() {
     }
   }, [duration]);
 
+  // Queue management
+  const handleQueueReorder = (fromIndex, toIndex) => {
+    if (fromIndex === 'clear' && toIndex === 'clear') {
+      const nowPlaying = queue[currentIndex];
+      setQueue(nowPlaying ? [nowPlaying] : []);
+      setCurrentIndex(0);
+      return;
+    }
+    const newQueue = [...queue];
+    const [removed] = newQueue.splice(fromIndex, 1);
+    newQueue.splice(toIndex, 0, removed);
+    setQueue(newQueue);
+    if (currentIndex === fromIndex) {
+      setCurrentIndex(toIndex);
+    } else if (fromIndex < currentIndex && toIndex >= currentIndex) {
+      setCurrentIndex(currentIndex - 1);
+    } else if (fromIndex > currentIndex && toIndex <= currentIndex) {
+      setCurrentIndex(currentIndex + 1);
+    }
+  };
+
+  const handleQueueRemove = (songId) => {
+    const index = queue.findIndex((s) => s.id === songId);
+    if (index === -1) return;
+    const newQueue = queue.filter((s) => s.id !== songId);
+    setQueue(newQueue);
+    if (index < currentIndex) {
+      setCurrentIndex(currentIndex - 1);
+    } else if (index === currentIndex) {
+      setCurrentIndex(Math.min(currentIndex, newQueue.length - 1));
+    }
+  };
+
+  const handleAddToQueue = useCallback((song) => {
+    if (!song?.id) return;
+    cacheTracks([song]);
+    setQueue((prev) => [...prev, song]);
+    showToast(`Added "${song.title}" to queue`);
+  }, [cacheTracks, showToast]);
+
+  const handlePlayNext = useCallback((song) => {
+    if (!song?.id) return;
+    cacheTracks([song]);
+    setQueue((prev) => {
+      const insertAt = Math.min(prev.length, currentIndex + 1);
+      return [...prev.slice(0, insertAt), song, ...prev.slice(insertAt)];
+    });
+    showToast(`Playing "${song.title}" next`);
+  }, [cacheTracks, currentIndex, showToast]);
+
+  const handleAddToUpNext = (song) => {
+    handlePlayNext(song);
+  };
+
+  const handlePlayFromIndex = (index) => {
+    if (index >= 0 && index < queue.length) {
+      setCurrentIndex(index);
+      loadAndPlayTrack(queue[index]);
+    }
+  };
+
+  // Sleep timer
+  const startSleepTimer = (minutes) => {
+    if (minutes === 'custom') {
+      setSleepTimer(Date.now() + 60 * 60 * 1000);
+      setSleepTimerRemaining(60 * 60);
+      showToast('Sleep timer set for 60 minutes');
+    } else {
+      const totalSeconds = minutes * 60;
+      setSleepTimer(Date.now() + totalSeconds * 1000);
+      setSleepTimerRemaining(totalSeconds);
+      showToast(`Sleep timer set for ${minutes} minutes`);
+    }
+  };
+
+  const cancelSleepTimer = () => {
+    setSleepTimer(null);
+    setSleepTimerRemaining(0);
+    if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
+    showToast('Sleep timer canceled');
+  };
+
+  // Share
+  const openShareSheet = (type, data) => {
+    setShareTarget({ type, data });
+    setShareSheetOpen(true);
+  };
+
   // Keep latest callbacks in refs so Media Session handlers stay bound cleanly
   const mediaCallbacksRef = useRef({});
   useEffect(() => {
@@ -721,8 +1103,7 @@ export default function App() {
     });
   }, []);
 
-  // Ensure background playback continues and OS metadata stays synced when
-  // minimizing the browser, switching tabs, or locking the phone screen
+  // Ensure background playback continues and OS metadata stays synced
   useEffect(() => {
     const handleVisibilityChange = () => {
       const audio = audioRef.current;
@@ -766,6 +1147,7 @@ export default function App() {
     setLikedIds((prev) =>
       currentlyLiked ? prev.filter((x) => x !== id) : [id, ...prev]
     );
+    showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
 
     if (user?.id) {
       setSyncStatus('syncing');
@@ -776,7 +1158,6 @@ export default function App() {
         setSyncStatus('synced');
         setSyncError(null);
       }).catch((err) => {
-        // Roll back UI so it reflects what is actually saved in Supabase
         setLikedIds(previousLikedIds);
         setSyncStatus('error');
         setSyncError(formatSyncError(err));
@@ -800,6 +1181,7 @@ export default function App() {
     setPlaylists((prev) => [...prev, newPlaylist]);
     setActiveView({ type: 'playlist', id: newPlaylist.id });
     setSearchQuery('');
+    showToast(`Created playlist "${name}"`);
 
     if (user?.id) {
       setSyncStatus('syncing');
@@ -840,6 +1222,7 @@ export default function App() {
           : pl
       )
     );
+    showToast('Added track to playlist');
 
     if (user?.id) {
       setSyncStatus('syncing');
@@ -869,6 +1252,7 @@ export default function App() {
           : pl
       )
     );
+    showToast('Removed track from playlist');
 
     if (user?.id) {
       setSyncStatus('syncing');
@@ -885,9 +1269,78 @@ export default function App() {
     }
   };
 
+  const handleUpdatePlaylist = (playlistId, updates) => {
+    setPlaylists((prev) =>
+      prev.map((pl) => (pl.id === playlistId ? { ...pl, ...updates } : pl))
+    );
+    showToast('Playlist updated');
+  };
+
+  const handleReorderPlaylistTrack = (playlistId, fromIdx, toIdx) => {
+    setPlaylists((prev) =>
+      prev.map((pl) => {
+        if (pl.id !== playlistId) return pl;
+        const nextIds = [...pl.songIds];
+        if (
+          fromIdx < 0 ||
+          toIdx < 0 ||
+          fromIdx >= nextIds.length ||
+          toIdx >= nextIds.length
+        ) {
+          return pl;
+        }
+        const [moved] = nextIds.splice(fromIdx, 1);
+        nextIds.splice(toIdx, 0, moved);
+        return { ...pl, songIds: nextIds };
+      })
+    );
+  };
+
+  const handleToggleFollowArtist = (artist) => {
+    if (!artist?.id) return;
+    setFollowedArtistIds((prev) => {
+      const exists = prev.includes(artist.id);
+      showToast(exists ? `Unfollowed ${artist.name}` : `Following ${artist.name}`);
+      return exists ? prev.filter((id) => id !== artist.id) : [artist.id, ...prev];
+    });
+  };
+
+  const handleToggleSaveEpisode = (episode) => {
+    if (!episode?.id) return;
+    setSavedEpisodes((prev) => {
+      const exists = prev.some((e) => e.id === episode.id);
+      showToast(exists ? 'Removed from Your Episodes' : 'Saved to Your Episodes');
+      return exists ? prev.filter((e) => e.id !== episode.id) : [episode, ...prev];
+    });
+  };
+
+  const handleCyclePlaybackRate = () => {
+    const rates = [1, 1.25, 1.5, 2];
+    setPrefs((prev) => {
+      const idx = rates.indexOf(prev.playbackRate || 1);
+      const nextRate = rates[(idx + 1) % rates.length];
+      showToast(`Playback speed: ${nextRate}x`);
+      return { ...prev, playbackRate: nextRate };
+    });
+  };
+
+  const handleResetLocalCache = () => {
+    setSearchHistory([]);
+    setRecentlyPlayed([]);
+    setEpisodeProgress({});
+    try {
+      localStorage.removeItem(STORAGE_KEYS.SEARCH_HISTORY);
+      localStorage.removeItem(STORAGE_KEYS.RECENTLY_PLAYED);
+      localStorage.removeItem(STORAGE_KEYS.EPISODE_PROGRESS);
+    } catch {}
+    showToast('Local cache cleared');
+  };
+
   const handleDeletePlaylist = (playlistId) => {
     const previousPlaylists = playlists;
+    const removed = playlists.find((pl) => pl.id === playlistId);
     setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
+    showToast(removed ? `Deleted "${removed.name}"` : 'Playlist deleted');
 
     if (user?.id) {
       setSyncStatus('syncing');
@@ -904,12 +1357,45 @@ export default function App() {
     }
   };
 
-  const handleNavigate = (view) => {
-    setActiveView(view);
-    if (view.type !== 'search') {
-      setSearchQuery('');
-    }
-  };
+  const handleNavigate = useCallback(
+    (view) => {
+      setActiveView(view);
+      if (view.type !== 'search') {
+        setSearchQuery('');
+      }
+    },
+    [setActiveView]
+  );
+
+  const handleGoBack = useCallback(() => {
+    setNavHistory((prev) => {
+      if (prev.index <= 0) return prev;
+      const nextIndex = prev.index - 1;
+      const target = prev.stack[nextIndex] || { type: 'home' };
+      if (target.type !== 'search') {
+        setSearchQuery('');
+      }
+      if (typeof window !== 'undefined') {
+        window.history.pushState(target, '', viewToPath(target));
+      }
+      return { ...prev, index: nextIndex };
+    });
+  }, []);
+
+  const handleGoForward = useCallback(() => {
+    setNavHistory((prev) => {
+      if (prev.index >= prev.stack.length - 1) return prev;
+      const nextIndex = prev.index + 1;
+      const target = prev.stack[nextIndex] || { type: 'home' };
+      if (target.type !== 'search') {
+        setSearchQuery('');
+      }
+      if (typeof window !== 'undefined') {
+        window.history.pushState(target, '', viewToPath(target));
+      }
+      return { ...prev, index: nextIndex };
+    });
+  }, []);
 
   const handleCycleRepeat = () => {
     setRepeatMode((prev) =>
@@ -917,9 +1403,15 @@ export default function App() {
     );
   };
 
+  const handleOnboardingComplete = (prefs) => {
+    setOnboardingOpen(false);
+    // Apply theme preference
+    document.documentElement.setAttribute('data-theme', prefs.theme);
+  };
+
   return (
-    <div className="h-dvh w-full bg-black text-white flex flex-col overflow-hidden">
-      {/* Hidden Audio-Only HTML5 Element (Zero Video / Zero Ads / Background Playback Ready) */}
+    <div className="h-dvh w-full max-w-full bg-[#121212] text-white flex flex-col overflow-hidden overflow-x-clip">
+      {/* Hidden Audio-Only HTML5 Element */}
       <audio
         ref={audioRef}
         preload="auto"
@@ -929,6 +1421,13 @@ export default function App() {
           const el = e.currentTarget;
           setCurrentTime(el.currentTime);
           const now = Date.now();
+          if (currentSong?.type === 'episode' && now - lastEpisodeSaveRef.current >= 5000) {
+            lastEpisodeSaveRef.current = now;
+            setEpisodeProgress((prev) => ({
+              ...prev,
+              [currentSong.id]: Math.floor(el.currentTime),
+            }));
+          }
           if (now - lastMediaPosSyncRef.current >= 1000) {
             lastMediaPosSyncRef.current = now;
             updateMediaSessionPosition({
@@ -1006,23 +1505,27 @@ export default function App() {
         }}
       />
 
-      {/* Main Shell: Sidebar + Main Content */}
-      <div className="flex flex-1 min-h-0 pb-[136px] md:pb-[88px]">
+      {/* Main 3-Column Shell: Collapsible Sidebar + Center View + Right Now Playing Panel */}
+      <div className="flex flex-1 min-h-0 pb-[136px] md:pb-[90px]">
         <Sidebar
           activeView={activeView}
           onNavigate={handleNavigate}
           playlists={playlists}
           likedCount={likedIds.length}
+          savedEpisodesCount={savedEpisodes.length}
           onCreatePlaylist={() => setPlaylistModalOpen(true)}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
+          isCollapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         />
 
-        {/* Main Content Panel */}
+        {/* Center Content Panel */}
         <main className="flex-1 min-w-0 md:p-2 h-full flex flex-col">
-          <div className="flex-1 bg-[#121212] md:rounded-xl md:border md:border-white/5 overflow-y-auto flex flex-col">
+          <div className="flex-1 bg-[#121212] md:rounded-md md:border md:border-[#7C7C7C]/20 overflow-y-auto flex flex-col">
             <TopBar
               searchQuery={searchQuery}
+              searchInputRef={searchInputRef}
               onSearchChange={setSearchQuery}
               onSubmitSearch={saveSearchQuery}
               searchHistory={searchHistory}
@@ -1034,6 +1537,10 @@ export default function App() {
               onClearSearchHistory={clearSearchHistory}
               activeView={activeView}
               onNavigate={handleNavigate}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
+              onGoBack={handleGoBack}
+              onGoForward={handleGoForward}
               onOpenMobileMenu={() => setMobileMenuOpen(true)}
               onCreatePlaylist={() => setPlaylistModalOpen(true)}
               user={user}
@@ -1041,30 +1548,36 @@ export default function App() {
               syncError={syncError}
               onOpenAuth={() => setAuthModalOpen(true)}
               onSignOut={handleSignOut}
+              onOpenQueue={() => setQueuePanelOpen(true)}
+              onOpenEqualizer={() => setEqualizerOpen(true)}
+              onOpenNowPlaying={() => setNowPlayingOpen(true)}
+              onOpenShare={() => openShareSheet('track', currentSong)}
+              queueLength={queue.length}
+              sleepTimerActive={!!sleepTimer}
             />
 
-            {/* Clear Red Cloud Sync Error Banner (Supabase RLS / Table / Grant Errors) */}
+            {/* Cloud Sync Error Banner */}
             {syncError && (
               <div
                 role="alert"
-                className="mx-4 sm:mx-6 mt-3 rounded-xl bg-red-950/90 border border-red-500/60 p-3.5 text-red-100 flex items-start gap-3 shadow-lg"
+                className="mx-4 sm:mx-6 mt-3 rounded-md bg-[#1C1C1C] border border-[#FF4D4D] p-3.5 text-white flex items-start gap-3"
               >
-                <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-5 h-5 text-[#FF4D4D] shrink-0 mt-0.5" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold uppercase tracking-wide text-red-200">
-                    Cloud Sync Error
+                  <p className="text-label-sm font-label text-white">
+                    Cloud sync error
                   </p>
-                  <p className="text-xs text-red-100/95 mt-0.5 break-words">
+                  <p className="text-body-sm text-[#B3B3B3] mt-0.5 break-words">
                     {syncError}
                   </p>
                   {user && (
                     <button
                       type="button"
                       onClick={() => syncFromCloud(user, false)}
-                      className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/20 hover:bg-red-500/35 text-red-100 border border-red-400/40 transition-colors cursor-pointer"
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#242424] hover:bg-[#242424]/80 text-white border border-[#FF4D4D]/60 transition-colors cursor-pointer btn-lift btn-press btn-focus"
                     >
                       <RefreshCw className="w-3 h-3" />
-                      <span>Retry Sync</span>
+                      <span>Retry sync</span>
                     </button>
                   )}
                 </div>
@@ -1072,7 +1585,7 @@ export default function App() {
                   type="button"
                   onClick={() => setSyncError(null)}
                   aria-label="Dismiss sync error"
-                  className="p-1 rounded-full text-red-300 hover:text-white hover:bg-red-500/20 shrink-0 cursor-pointer"
+                  className="p-1 rounded-full text-[#B3B3B3] hover:text-white hover:bg-[#242424] shrink-0 cursor-pointer btn-lift btn-press btn-focus"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1080,63 +1593,134 @@ export default function App() {
             )}
 
             <div className="flex-1">
-              <MainContent
-                trendingSongs={trendingSongs}
-                popularArtists={popularArtists}
-                homeLoading={homeLoading}
-                homeError={homeError}
-                onRetryHome={loadHome}
-                searchResults={searchResults}
-                searchLoading={searchLoading}
-                searchError={searchError}
-                artistDetail={artistDetail}
-                artistLoading={artistLoading}
-                trackMap={trackMap}
-                playlists={playlists}
-                likedIds={likedIds}
-                activeView={activeView}
-                searchQuery={searchQuery}
-                currentSong={currentSong}
-                isPlaying={isPlaying}
-                isLoadingAudio={isLoadingAudio}
-                onNavigate={handleNavigate}
-                onPlayToggle={handlePlaySong}
-                onPlayQueue={handlePlayQueue}
-                onPlayArtist={handlePlayArtist}
-                onToggleLike={handleToggleLike}
-                onAddToPlaylist={handleAddToPlaylist}
-                onRemoveFromPlaylist={handleRemoveFromPlaylist}
-                onDeletePlaylist={handleDeletePlaylist}
-                onCreatePlaylist={() => setPlaylistModalOpen(true)}
-                onSelectGenreSearch={(genre) => {
-                  setSearchQuery(genre);
-                  saveSearchQuery(genre);
-                }}
-              />
+              {activeView.type === 'notfound' ? (
+                <NotFound onNavigate={handleNavigate} />
+              ) : (
+                <MainContent
+                  trendingSongs={trendingSongs}
+                  popularArtists={popularArtists}
+                  popularPodcasts={popularPodcasts}
+                  recentlyPlayed={recentlyPlayed}
+                  homeLoading={homeLoading}
+                  homeError={homeError}
+                  onRetryHome={loadHome}
+                  searchResults={searchResults}
+                  searchLoading={searchLoading}
+                  searchError={searchError}
+                  artistDetail={artistDetail}
+                  artistLoading={artistLoading}
+                  podcastDetail={podcastDetail}
+                  podcastLoading={podcastLoading}
+                  podcastError={podcastError}
+                  onRetryPodcast={() => loadPodcastShow(activeView.id)}
+                  trackMap={trackMap}
+                  playlists={playlists}
+                  likedIds={likedIds}
+                  followedArtistIds={followedArtistIds}
+                  savedEpisodes={savedEpisodes}
+                  episodeProgress={episodeProgress}
+                  activeView={activeView}
+                  searchQuery={searchQuery}
+                  currentSong={currentSong}
+                  isPlaying={isPlaying}
+                  isLoadingAudio={isLoadingAudio}
+                  user={user}
+                  syncStatus={syncStatus}
+                  audioQuality={prefs.audioQuality}
+                  playbackRate={prefs.playbackRate || 1}
+                  onAudioQualityChange={(q) =>
+                    setPrefs((prev) => ({ ...prev, audioQuality: q }))
+                  }
+                  onPlaybackRateChange={(rate) =>
+                    setPrefs((prev) => ({ ...prev, playbackRate: rate }))
+                  }
+                  onOpenAuth={() => setAuthModalOpen(true)}
+                  onSignOut={handleSignOut}
+                  onOpenEqualizer={() => setEqualizerOpen(true)}
+                  onResetLocalCache={handleResetLocalCache}
+                  onNavigate={handleNavigate}
+                  onGoBack={handleGoBack}
+                  onPlayToggle={handlePlaySong}
+                  onPlayQueue={handlePlayQueue}
+                  onPlayArtist={handlePlayArtist}
+                  onToggleLike={handleToggleLike}
+                  onToggleFollowArtist={handleToggleFollowArtist}
+                  onToggleSaveEpisode={handleToggleSaveEpisode}
+                  onAddToPlaylist={handleAddToPlaylist}
+                  onRemoveFromPlaylist={handleRemoveFromPlaylist}
+                  onUpdatePlaylist={handleUpdatePlaylist}
+                  onReorderPlaylistTrack={handleReorderPlaylistTrack}
+                  onDeletePlaylist={handleDeletePlaylist}
+                  onCreatePlaylist={() => setPlaylistModalOpen(true)}
+                  onSelectGenreSearch={(genre) => {
+                    setSearchQuery(genre);
+                    saveSearchQuery(genre);
+                  }}
+                  onAddToQueue={handleAddToQueue}
+                  onPlayNext={handlePlayNext}
+                />
+              )}
             </div>
+
+            {/* Footer inside scrollable pane so it is reachable above PlayerBar */}
+            <Footer onNavigate={handleNavigate} />
           </div>
         </main>
+
+        {/* Right Now Playing Sidebar Panel (Desktop) */}
+        <NowPlayingPanel
+          isOpen={nowPlayingPanelOpen}
+          onClose={() => setNowPlayingPanelOpen(false)}
+          currentSong={currentSong}
+          nextSong={queue.length > 1 ? queue[(currentIndex + 1) % queue.length] : null}
+          isPlaying={isPlaying}
+          isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
+          artistInfo={
+            currentSong
+              ? popularArtists.find((a) => a.id === currentSong.artistId) || null
+              : null
+          }
+          onTogglePlay={handleTogglePlay}
+          onToggleLike={handleToggleLike}
+          onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
+          onPlaySong={(s) => handlePlaySong(s)}
+          onOpenQueue={() => setQueuePanelOpen(true)}
+          onOpenLyrics={() => {
+            setQueuePanelOpen(false);
+            setLyricsOpen(true);
+          }}
+        />
       </div>
 
-      {/* Clear Red Playback Error Banner */}
+      {/* Subtle Action Toast (Add to Queue / Play Next) */}
+      {toastMsg && (
+        <div
+          role="status"
+          className="fixed bottom-[148px] md:bottom-[104px] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1ED760] text-[#000000] text-xs font-bold animate-fade-in"
+        >
+          {toastMsg}
+        </div>
+      )}
+
+      {/* Playback Error Banner */}
       {audioError && (
         <div
           role="alert"
-          className="fixed bottom-[144px] md:bottom-[98px] left-3 right-3 md:left-auto md:right-4 md:w-[460px] z-50 rounded-xl bg-red-950/95 border border-red-500/70 shadow-2xl shadow-black/60 backdrop-blur-md p-3.5 text-red-100 flex items-start gap-3"
+          className="fixed bottom-[144px] md:bottom-[98px] left-3 right-3 md:left-auto md:right-4 md:w-[440px] z-50 rounded-md bg-[#1C1C1C] border border-[#FF4D4D] p-3.5 text-white flex items-start gap-3"
         >
-          <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-[#FF4D4D] shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-red-200 uppercase tracking-wide">
-              Playback Failed{currentSong ? ` — ${currentSong.title}` : ''}
+            <p className="text-label-sm font-label text-white">
+              Playback failed{currentSong ? ` — ${currentSong.title}` : ''}
             </p>
-            <p className="text-xs text-red-100/90 mt-0.5 break-words">
+            <p className="text-body-sm text-[#B3B3B3] mt-0.5 break-words">
               {audioError}
             </p>
             {currentSong && (
               <button
                 type="button"
                 onClick={() => loadAndPlayTrack(currentSong)}
-                className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/20 hover:bg-red-500/35 text-red-100 border border-red-400/40 transition-colors cursor-pointer"
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#242424] hover:bg-[#242424]/80 text-white border border-[#FF4D4D]/60 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>Retry</span>
@@ -1147,7 +1731,7 @@ export default function App() {
             type="button"
             onClick={() => setAudioError(null)}
             aria-label="Dismiss playback error"
-            className="p-1 rounded-full text-red-300 hover:text-white hover:bg-red-500/20 transition-colors shrink-0 cursor-pointer"
+            className="p-1 rounded-full text-[#B3B3B3] hover:text-white hover:bg-[#242424] transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1166,6 +1750,92 @@ export default function App() {
         isMuted={isMuted}
         isShuffle={isShuffle}
         repeatMode={repeatMode}
+        playbackRate={prefs.playbackRate || 1}
+        isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
+        onTogglePlay={handleTogglePlay}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        onSeek={handleSeek}
+        onSkipBy={handleSkipBy}
+        onCyclePlaybackRate={handleCyclePlaybackRate}
+        onVolumeChange={handleVolumeChange}
+        onToggleMute={() => setIsMuted((m) => !m)}
+        onToggleShuffle={() => setIsShuffle((s) => !s)}
+        onCycleRepeat={handleCycleRepeat}
+        onToggleLike={handleToggleLike}
+        onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
+        onOpenQueue={() => setQueuePanelOpen((v) => !v)}
+        onOpenEqualizer={() => setEqualizerOpen(true)}
+        onOpenNowPlaying={() => setNowPlayingOpen(true)}
+        onToggleNowPlayingPanel={() => setNowPlayingPanelOpen((v) => !v)}
+        nowPlayingPanelOpen={nowPlayingPanelOpen}
+        onToggleLyrics={() => {
+          setQueuePanelOpen(false);
+          setLyricsOpen((v) => !v);
+        }}
+        lyricsOpen={lyricsOpen}
+        onOpenShare={() => openShareSheet('track', currentSong)}
+        onOpenSleepTimer={() => setQueuePanelOpen(true)}
+        queueLength={queue.length}
+        sleepTimerActive={!!sleepTimer}
+        sleepTimerRemaining={sleepTimerRemaining}
+      />
+
+      {/* Modals & Panels */}
+      <PlaylistModal
+        isOpen={playlistModalOpen}
+        onClose={() => setPlaylistModalOpen(false)}
+        onCreate={handleCreatePlaylist}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+      />
+
+      <QueuePanel
+        isOpen={queuePanelOpen}
+        onClose={() => setQueuePanelOpen(false)}
+        queue={queue}
+        currentIndex={currentIndex}
+        isPlaying={isPlaying}
+        currentSong={currentSong}
+        onReorder={handleQueueReorder}
+        onRemove={handleQueueRemove}
+        onPlayFromIndex={handlePlayFromIndex}
+        onAddToUpNext={handleAddToUpNext}
+        sleepTimer={sleepTimer}
+        sleepTimerRemaining={sleepTimerRemaining}
+        onStartSleepTimer={startSleepTimer}
+        onCancelSleepTimer={cancelSleepTimer}
+      />
+
+      <LyricsPanel
+        isOpen={lyricsOpen}
+        onClose={() => setLyricsOpen(false)}
+        currentSong={currentSong}
+        currentTime={currentTime}
+        onSeek={handleSeek}
+      />
+
+      <EqualizerPanel
+        isOpen={equalizerOpen}
+        onClose={() => setEqualizerOpen(false)}
+        audioRef={audioRef}
+      />
+
+      <NowPlayingFullscreen
+        isOpen={nowPlayingOpen}
+        onClose={() => setNowPlayingOpen(false)}
+        currentSong={currentSong}
+        isPlaying={isPlaying}
+        isLoadingAudio={isLoadingAudio}
+        currentTime={currentTime}
+        duration={duration}
+        volume={volume}
+        isMuted={isMuted}
+        isShuffle={isShuffle}
+        repeatMode={repeatMode}
         isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
         onTogglePlay={handleTogglePlay}
         onPrev={handlePrev}
@@ -1177,20 +1847,42 @@ export default function App() {
         onCycleRepeat={handleCycleRepeat}
         onToggleLike={handleToggleLike}
         onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
+        onOpenQueue={() => { setNowPlayingOpen(false); setQueuePanelOpen(true); }}
+        onOpenEqualizer={() => { setNowPlayingOpen(false); setEqualizerOpen(true); }}
+        onOpenSleepTimer={() => { setNowPlayingOpen(false); setQueuePanelOpen(true); }}
+        onShare={() => { setNowPlayingOpen(false); openShareSheet('track', currentSong); }}
       />
 
-      {/* Create Playlist Modal */}
-      <PlaylistModal
-        isOpen={playlistModalOpen}
-        onClose={() => setPlaylistModalOpen(false)}
-        onCreate={handleCreatePlaylist}
+      <ShareSheet
+        isOpen={shareSheetOpen}
+        onClose={() => setShareSheetOpen(false)}
+        track={shareTarget.type === 'track' ? shareTarget.data : null}
+        playlist={shareTarget.type === 'playlist' ? shareTarget.data : null}
+        artist={shareTarget.type === 'artist' ? shareTarget.data : null}
+        type={shareTarget.type}
+        onToggleLike={handleToggleLike}
+        isLiked={shareTarget.type === 'track' && shareTarget.data?.id ? likedIds.includes(shareTarget.data.id) : false}
+        playlists={playlists}
+        onAddToPlaylist={(playlistId, song) => handleAddToPlaylist(playlistId, song)}
+        onOpenArtist={(id) => { setShareSheetOpen(false); handleNavigate({ type: 'artist', id }); }}
+        onNotify={showToast}
       />
 
-      {/* Sign In / Sign Up Modal (Supabase Auth) */}
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+      <OnboardingModal
+        isOpen={onboardingOpen}
+        onComplete={handleOnboardingComplete}
+        onSkip={() => setOnboardingOpen(false)}
       />
     </div>
   );
 }
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  );
+}
+
+

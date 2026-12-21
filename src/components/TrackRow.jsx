@@ -1,6 +1,7 @@
 import React from 'react';
-import { Play, Pause, Heart, Trash2, Plus, Loader2 } from 'lucide-react';
+import { Play, Pause, Heart, Trash2, Plus, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import SongContextMenu from './SongContextMenu';
 
 export default function TrackRow({
   song,
@@ -9,33 +10,41 @@ export default function TrackRow({
   isPlaying,
   isLoadingAudio,
   isLiked,
+  playlists = [],
   onPlayToggle,
   onToggleLike,
   onSelectArtist,
   onRemoveFromPlaylist,
   onAddToPlaylist,
+  onAddToQueue,
+  onPlayNext,
+  onAddSongToPlaylistMenu,
+  onMoveUp,
+  onMoveDown,
 }) {
   return (
     <div
       onClick={() => onPlayToggle(song)}
-      className={`group grid grid-cols-[28px_1fr_auto] sm:grid-cols-[36px_1.5fr_1fr_auto] items-center gap-3 px-3 py-2 rounded-lg transition-colors cursor-pointer ${
-        isCurrent ? 'bg-[#282828]' : 'hover:bg-white/5'
+      className={`group grid grid-cols-[28px_1fr_auto] sm:grid-cols-[36px_1.5fr_1fr_auto] items-center gap-3 px-3 py-2 rounded-md transition-colors cursor-pointer border ${
+        isCurrent
+          ? 'bg-[#242424] text-white border-[#1ED760]/40'
+          : 'border-transparent hover:bg-[#242424]'
       }`}
     >
       {/* Index / Play toggle / Equalizer */}
       <div className="flex items-center justify-center text-sm text-[#B3B3B3]">
         {isCurrent && isLoadingAudio ? (
-          <Loader2 className="w-4 h-4 animate-spin text-[#1DB954]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#1ED760]" />
         ) : isCurrent && isPlaying ? (
           <div className="flex items-end gap-0.5 h-3.5 group-hover:hidden">
-            <span className="w-0.5 h-2.5 bg-[#1DB954] rounded-full animate-eq-1" />
-            <span className="w-0.5 h-3.5 bg-[#1DB954] rounded-full animate-eq-2" />
-            <span className="w-0.5 h-2 bg-[#1DB954] rounded-full animate-eq-3" />
+            <span className="w-0.5 h-2.5 bg-[#1ED760] rounded-full animate-eq-1" />
+            <span className="w-0.5 h-3.5 bg-[#1ED760] rounded-full animate-eq-2" />
+            <span className="w-0.5 h-2 bg-[#1ED760] rounded-full animate-eq-3" />
           </div>
         ) : (
           <span
             className={`group-hover:hidden tabular-nums ${
-              isCurrent ? 'text-[#1DB954] font-semibold' : ''
+              isCurrent ? 'text-[#1ED760] font-bold' : ''
             }`}
           >
             {index + 1}
@@ -49,12 +58,12 @@ export default function TrackRow({
               onPlayToggle(song);
             }}
             aria-label={isCurrent && isPlaying ? `Pause ${song.title}` : `Play ${song.title}`}
-            className="hidden group-hover:flex items-center justify-center text-white cursor-pointer"
+            className="hidden group-hover:flex items-center justify-center p-1.5 rounded-full bg-[#1ED760] text-[#000000] cursor-pointer btn-lift btn-press btn-focus"
           >
             {isCurrent && isPlaying ? (
-              <Pause className="w-4 h-4 fill-white" />
+              <Pause className="w-4 h-4 fill-[#000000]" />
             ) : (
-              <Play className="w-4 h-4 fill-white" />
+              <Play className="w-4 h-4 fill-[#000000]" />
             )}
           </button>
         )}
@@ -66,16 +75,22 @@ export default function TrackRow({
           src={song.cover}
           alt={song.title}
           loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
           onError={(e) => {
-            const fb = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
-            if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+            if (!e.currentTarget.dataset.fallback) {
+              e.currentTarget.dataset.fallback = '1';
+              e.currentTarget.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
+            } else {
+              e.currentTarget.style.visibility = 'hidden';
+            }
           }}
-          className="w-10 h-10 rounded object-cover shrink-0 bg-[#181818]"
+          className="w-10 h-10 rounded-sm object-cover shrink-0 bg-[#121212]"
         />
         <div className="min-w-0">
           <p
-            className={`text-sm font-medium truncate ${
-              isCurrent ? 'text-[#1DB954]' : 'text-white'
+            className={`text-sm font-semibold truncate ${
+              isCurrent ? 'text-[#1ED760]' : 'text-white'
             }`}
           >
             {song.title}
@@ -87,7 +102,7 @@ export default function TrackRow({
                 e.stopPropagation();
                 onSelectArtist(song.artistId);
               }}
-              className="text-xs text-[#B3B3B3] hover:text-white hover:underline truncate block max-w-full text-left cursor-pointer"
+              className="text-xs text-[#B3B3B3] hover:text-white hover:underline truncate block max-w-full text-left cursor-pointer btn-lift btn-press btn-focus"
             >
               {song.artist}
             </button>
@@ -103,7 +118,7 @@ export default function TrackRow({
       </div>
 
       {/* Actions + Duration */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1 sm:gap-2">
         <button
           type="button"
           onClick={(e) => {
@@ -111,11 +126,11 @@ export default function TrackRow({
             onToggleLike(song);
           }}
           aria-label={isLiked ? 'Unlike song' : 'Like song'}
-          className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+          className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
         >
           <Heart
-            className={`w-4 h-4 ${
-              isLiked ? 'text-[#1DB954] fill-[#1DB954]' : 'text-[#B3B3B3] hover:text-white'
+            className={`w-4 h-4 transition-transform active:scale-125 ${
+              isLiked ? 'text-[#1ED760] fill-[#1ED760]' : 'text-[#B3B3B3] hover:text-white'
             }`}
           />
         </button>
@@ -129,9 +144,39 @@ export default function TrackRow({
             }}
             title="Add to playlist"
             aria-label="Add to playlist"
-            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-[#1DB954] hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-[#1ED760] hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
           >
             <Plus className="w-4 h-4" />
+          </button>
+        )}
+
+        {onMoveUp && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveUp();
+            }}
+            title="Move track up"
+            aria-label={`Move ${song.title} up`}
+            className="hidden sm:inline-flex p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {onMoveDown && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveDown();
+            }}
+            title="Move track down"
+            aria-label={`Move ${song.title} down`}
+            className="hidden sm:inline-flex p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+          >
+            <ArrowDown className="w-3.5 h-3.5" />
           </button>
         )}
 
@@ -144,11 +189,22 @@ export default function TrackRow({
             }}
             title="Remove from playlist"
             aria-label="Remove from playlist"
-            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-red-400 hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-[#FF4D4D] hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
           >
             <Trash2 className="w-4 h-4" />
           </button>
         )}
+
+        <SongContextMenu
+          song={song}
+          isLiked={isLiked}
+          playlists={playlists}
+          onAddToQueue={onAddToQueue}
+          onPlayNext={onPlayNext}
+          onAddToPlaylist={onAddSongToPlaylistMenu}
+          onSelectArtist={onSelectArtist}
+          onToggleLike={onToggleLike}
+        />
 
         <span className="text-xs text-[#B3B3B3] tabular-nums w-10 text-right">
           {song.duration > 0 ? formatTime(song.duration) : '--:--'}
@@ -157,3 +213,6 @@ export default function TrackRow({
     </div>
   );
 }
+
+
+

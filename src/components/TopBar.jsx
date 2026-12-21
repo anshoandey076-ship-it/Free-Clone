@@ -13,11 +13,18 @@ import {
   CloudOff,
   Loader2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  Settings,
+  HelpCircle,
+  AudioLines,
+  Bookmark,
 } from 'lucide-react';
 
 export default function TopBar({
   searchQuery,
+  searchInputRef,
   onSearchChange,
   onSubmitSearch,
   searchHistory = [],
@@ -26,10 +33,14 @@ export default function TopBar({
   onClearSearchHistory,
   activeView,
   onNavigate,
+  canGoBack = false,
+  canGoForward = false,
+  onGoBack,
+  onGoForward,
   onOpenMobileMenu,
   onCreatePlaylist,
   user,
-  syncStatus, // 'idle' | 'syncing' | 'synced' | 'error'
+  syncStatus,
   syncError,
   onOpenAuth,
   onSignOut,
@@ -63,20 +74,73 @@ export default function TopBar({
     historyOpen && !searchQuery.trim() && searchHistory.length > 0;
 
   return (
-    <header className="sticky top-0 z-20 bg-[#121212]/90 backdrop-blur-md border-b border-white/5 px-3 sm:px-6 py-3">
+    <header className="sticky top-0 z-20 bg-[#121212] border-b border-[#7C7C7C]/30 px-3 sm:px-6 py-3">
       <div className="flex items-center gap-2.5 sm:gap-3">
-        {/* Mobile Sidebar Toggle */}
+        {/* Mobile Sidebar Toggle + Clickable Mobile Logo */}
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open menu"
-          className="md:hidden p-2 rounded-full bg-[#1E1E1E] text-white hover:bg-[#282828] transition-colors shrink-0 cursor-pointer"
+          className="md:hidden icon-button btn-lift btn-press btn-focus"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        {/* Search Bar at the Top of Main Content + Recent Searches Dropdown */}
-        <div ref={searchBoxRef} className="relative flex-1 max-w-xl min-w-0">
+        <button
+          type="button"
+          onClick={() => onNavigate({ type: 'home' })}
+          aria-label="VibeStream Home"
+          title="VibeStream Home"
+          className="md:hidden w-9 h-9 rounded-md bg-[#1ED760] flex items-center justify-center shrink-0 cursor-pointer btn-lift btn-press btn-focus"
+        >
+          <AudioLines className="w-4 h-4 text-[#000000] stroke-[2.5]" />
+        </button>
+
+        {/* Desktop Back / Forward Navigation History */}
+        <div className="hidden md:flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onGoBack}
+            disabled={!canGoBack}
+            aria-label="Go back"
+            title="Back"
+            className={`w-8 h-8 rounded-full flex items-center justify-center border border-[#7C7C7C]/30 transition-colors ${
+              canGoBack
+                ? 'bg-[#0a0a0a]/80 hover:bg-[#242424] text-white cursor-pointer'
+                : 'bg-[#0a0a0a]/40 text-[#5a5a5a] cursor-not-allowed'
+            } btn-lift btn-press btn-focus`}
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onGoForward}
+            disabled={!canGoForward}
+            aria-label="Go forward"
+            title="Forward"
+            className={`w-9 h-9 rounded-full flex items-center justify-center border border-[#7C7C7C]/30 transition-colors ${
+              canGoForward
+                ? 'bg-[#242424] hover:bg-[#242424]/80 text-white cursor-pointer'
+                : 'bg-[#1C1C1C] text-[#7C7C7C] cursor-not-allowed'
+            } btn-lift btn-press btn-focus`}
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate({ type: 'home' })}
+            aria-label="Home"
+            title="Home"
+            className={`icon-button ml-1 ${
+              activeView.type === 'home' ? 'text-[#1ED760]' : 'text-white'
+            } btn-lift btn-press btn-focus`}
+          >
+            <Home className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Centered Pill Search Bar + Recent Searches Dropdown */}
+        <div ref={searchBoxRef} className="relative flex-1 max-w-md min-w-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -86,9 +150,10 @@ export default function TopBar({
               }
             }}
           >
-            <Search className="w-4 h-4 text-[#B3B3B3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#B3B3B3] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input
-              type="text"
+              ref={searchInputRef}
+              type="search"
               value={searchQuery}
               onFocus={() => setHistoryOpen(true)}
               onClick={() => setHistoryOpen(true)}
@@ -96,11 +161,11 @@ export default function TopBar({
                 onSearchChange(e.target.value);
                 if (!e.target.value.trim()) setHistoryOpen(true);
               }}
-              placeholder="Search songs, artists, or genres..."
-              aria-label="Search songs, artists, or genres"
-              className="w-full bg-[#242424] hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] text-sm text-white placeholder-[#B3B3B3] rounded-full pl-10 pr-9 py-2.5 border border-transparent focus:border-white/30 outline-none transition-all"
+              placeholder="What do you want to play?"
+              aria-label="Search songs, artists, or podcasts"
+              className="input h-[40px] sm:h-[44px] pl-10 pr-9 text-body-md"
             />
-            {searchQuery && (
+            {searchQuery ? (
               <button
                 type="button"
                 onClick={() => {
@@ -108,23 +173,27 @@ export default function TopBar({
                   setHistoryOpen(true);
                 }}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B3B3B3] hover:text-white cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B3B3B3] hover:text-white cursor-pointer btn-lift btn-press btn-focus"
               >
                 <X className="w-4 h-4" />
               </button>
+            ) : (
+              <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold text-[#8E8E8E] bg-white/[0.06] border border-white/10 rounded absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                /
+              </kbd>
             )}
           </form>
 
-          {/* Recent Searches Dropdown (shown when search bar is clicked while empty) */}
+          {/* Recent Searches Dropdown */}
           {showHistoryDropdown && (
             <div
               role="listbox"
               aria-label="Recent searches"
-              className="absolute left-0 right-0 mt-2 bg-[#1E1E1E] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-40"
+              className="absolute left-0 right-0 mt-2 bg-[#242424] border border-[#7C7C7C]/30 rounded-md overflow-hidden z-40"
             >
-              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#B3B3B3]">
-                  Recent Searches
+              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#7C7C7C]/20">
+                <span className="text-label-sm font-label text-[#B3B3B3]">
+                  Recent searches
                 </span>
                 <button
                   type="button"
@@ -132,7 +201,7 @@ export default function TopBar({
                     onClearSearchHistory?.();
                     setHistoryOpen(false);
                   }}
-                  className="text-[11px] font-semibold text-[#1DB954] hover:text-[#1ED760] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#1ED760] hover:text-[#1ED760] hover:underline cursor-pointer btn-lift btn-press btn-focus"
                 >
                   Clear all
                 </button>
@@ -149,7 +218,7 @@ export default function TopBar({
                         onSelectSearchHistory?.(item);
                         setHistoryOpen(false);
                       }}
-                      className="flex items-center gap-2.5 flex-1 min-w-0 px-2 py-1.5 text-left text-sm text-white cursor-pointer"
+                      className="flex items-center gap-2.5 flex-1 min-w-0 px-2 py-1.5 text-left text-sm text-white cursor-pointer btn-lift btn-press btn-focus"
                     >
                       <Clock className="w-3.5 h-3.5 text-[#B3B3B3] shrink-0" />
                       <span className="truncate">{item}</span>
@@ -162,7 +231,7 @@ export default function TopBar({
                       }}
                       aria-label={`Remove "${item}" from recent searches`}
                       title="Remove"
-                      className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+                      className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 shrink-0 cursor-pointer btn-lift btn-press btn-focus"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -177,11 +246,22 @@ export default function TopBar({
         <div className="flex items-center gap-2 ml-auto shrink-0">
           <button
             type="button"
-            onClick={onCreatePlaylist}
-            className="hidden lg:flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1E1E1E] hover:bg-[#282828] text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer"
+            onClick={() => onNavigate({ type: 'account' })}
+            aria-label="Settings and account"
+            title="Settings"
+            className="hidden sm:inline-flex icon-button"
           >
-            <Plus className="w-3.5 h-3.5 text-[#1DB954]" />
-            <span>New Playlist</span>
+            <Settings className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onCreatePlaylist}
+            title="Create New Playlist"
+            className="hidden xl:inline-flex btn-secondary h-[40px] px-4 text-xs"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#1ED760]" />
+            <span>New playlist</span>
           </button>
 
           {user ? (
@@ -190,49 +270,49 @@ export default function TopBar({
                 type="button"
                 onClick={() => setAccountMenuOpen((o) => !o)}
                 aria-label="Account menu"
-                className="flex items-center gap-2 pl-1 pr-2.5 sm:pr-3 py-1 rounded-full bg-[#1E1E1E] hover:bg-[#282828] border border-white/10 transition-colors cursor-pointer"
+                className="flex items-center gap-2 pl-1 pr-2.5 sm:pr-3 py-1 rounded-full bg-[#242424] hover:bg-[#242424]/80 border border-[#7C7C7C]/30 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               >
-                <div className="relative w-7 h-7 rounded-full bg-[#1DB954] text-black font-extrabold text-xs flex items-center justify-center shrink-0">
+                <div className="relative w-7 h-7 rounded-full bg-[#1ED760] text-[#000000] font-extrabold text-xs flex items-center justify-center shrink-0">
                   {userInitial}
                   <span
-                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#1E1E1E] ${
+                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#121212] ${
                       syncStatus === 'error'
-                        ? 'bg-red-500'
+                        ? 'bg-[#FF4D4D]'
                         : syncStatus === 'syncing'
-                        ? 'bg-amber-400'
-                        : 'bg-[#1DB954]'
+                        ? 'bg-[#B3B3B3]'
+                        : 'bg-[#1ED760]'
                     }`}
                   />
                 </div>
-                <span className="hidden sm:block text-xs font-semibold text-white max-w-[120px] truncate">
+                <span className="hidden sm:block text-xs font-bold text-white max-w-[120px] truncate">
                   {displayUsername}
                 </span>
                 <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-[#B3B3B3]" />
               </button>
 
               {accountMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-[#242424] border border-white/10 rounded-xl shadow-2xl p-2 z-40">
-                  <div className="px-3 py-2 border-b border-white/10">
+                <div className="absolute right-0 mt-2 w-64 bg-[#242424] border border-[#7C7C7C]/30 rounded-md p-2 z-40">
+                  <div className="px-3 py-2 border-b border-[#7C7C7C]/20">
                     <p className="text-xs font-bold text-white truncate">
                       {displayUsername}
                     </p>
                     <div className="flex items-center gap-1.5 mt-2 text-[11px]">
                       {syncStatus === 'syncing' ? (
                         <>
-                          <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
-                          <span className="text-amber-300">Syncing to cloud...</span>
+                          <Loader2 className="w-3 h-3 animate-spin text-[#B3B3B3]" />
+                          <span className="text-[#B3B3B3]">Syncing to cloud...</span>
                         </>
                       ) : syncStatus === 'error' ? (
                         <>
-                          <CloudOff className="w-3 h-3 text-red-400 shrink-0" />
-                          <span className="text-red-300 truncate" title={syncError}>
+                          <CloudOff className="w-3 h-3 text-[#FF4D4D]" />
+                          <span className="text-[#FF4D4D]/90 truncate" title={syncError}>
                             Sync error
                           </span>
                         </>
                       ) : (
                         <>
-                          <Cloud className="w-3 h-3 text-[#1DB954]" />
-                          <span className="text-[#1DB954]">Cloud synced</span>
+                          <Cloud className="w-3 h-3 text-[#1ED760]" />
+                          <span className="text-[#1ED760]">Cloud synced</span>
                         </>
                       )}
                     </div>
@@ -245,10 +325,32 @@ export default function TopBar({
                         setAccountMenuOpen(false);
                         onNavigate({ type: 'liked' });
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-white hover:bg-white/10 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-white hover:bg-[#1C1C1C] transition-colors cursor-pointer btn-lift btn-press btn-focus"
                     >
-                      <Heart className="w-3.5 h-3.5 text-[#1DB954]" />
+                      <Heart className="w-3.5 h-3.5 text-[#1ED760]" />
                       <span>Liked Songs</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onNavigate({ type: 'account' });
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-white hover:bg-[#1C1C1C] transition-colors cursor-pointer btn-lift btn-press btn-focus"
+                    >
+                      <Settings className="w-3.5 h-3.5 text-[#B3B3B3]" />
+                      <span>Account &amp; Settings</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onNavigate({ type: 'support' });
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-white hover:bg-[#1C1C1C] transition-colors cursor-pointer btn-lift btn-press btn-focus"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-[#B3B3B3]" />
+                      <span>Support &amp; Shortcuts</span>
                     </button>
                     <button
                       type="button"
@@ -256,7 +358,7 @@ export default function TopBar({
                         setAccountMenuOpen(false);
                         onSignOut();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-red-300 hover:bg-red-500/15 hover:text-red-200 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-[#FF4D4D] hover:bg-[#FF4D4D]/15 transition-colors cursor-pointer btn-lift btn-press btn-focus"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Sign Out</span>
@@ -269,23 +371,27 @@ export default function TopBar({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-white hover:bg-[#1DB954] text-black text-xs font-bold transition-colors shadow shrink-0 cursor-pointer"
+              className="btn-primary h-[38px] sm:h-[40px] px-4 sm:px-5 text-xs sm:text-label-md"
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Sign In / Sign Up</span>
-              <span className="sm:hidden">Sign In</span>
+              <span>Sign in</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Quick Mobile Navigation Pills */}
-      <div className="flex md:hidden items-center gap-2 mt-2.5 overflow-x-auto pb-0.5 no-scrollbar">
+      <nav
+        aria-label="Mobile quick navigation"
+        className="flex md:hidden items-center gap-2 mt-2.5 overflow-x-auto pb-0.5 no-scrollbar max-w-full"
+      >
         {[
           { id: 'home', label: 'Home', icon: Home },
           { id: 'search', label: 'Search', icon: Search },
           { id: 'library', label: 'Library', icon: Library },
-          { id: 'liked', label: 'Liked Songs', icon: Heart },
+          { id: 'liked', label: 'Liked', icon: Heart },
+          { id: 'episodes', label: 'Episodes', icon: Bookmark },
+          { id: 'account', label: 'Settings', icon: Settings },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeView.type === tab.id;
@@ -294,9 +400,9 @@ export default function TopBar({
               key={tab.id}
               type="button"
               onClick={() => onNavigate({ type: tab.id })}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                 isActive
-                  ? 'bg-[#1DB954] text-black'
+                  ? 'bg-[#1ED760] text-[#000000]'
                   : 'bg-[#242424] text-[#B3B3B3] hover:text-white'
               }`}
             >
@@ -305,7 +411,10 @@ export default function TopBar({
             </button>
           );
         })}
-      </div>
+      </nav>
     </header>
   );
 }
+
+
+

@@ -96,13 +96,13 @@ pub fn run() {
             }
 
             // 2. Build system tray icon (Show / Quit) for background playback
-            let show_item = MenuItem::with_id(app, "show", "Show VibeStream", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit VibeStream", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "Show Catalyst", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit Catalyst", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("VibeStream — Music Player")
+                .tooltip("Catalyst — Music Player")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
@@ -149,5 +149,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running VibeStream");
+        .expect("error while running Catalyst");
 }

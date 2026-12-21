@@ -113,7 +113,7 @@ export async function fetchUserLibrary(userId) {
     id: pl.id,
     name: pl.name,
     description: pl.description || 'Custom user playlist',
-    accent: pl.accent || '#1DB954',
+    accent: pl.accent || '#1ED760',
     songIds: songsByPlaylist.get(pl.id) || [],
   }));
 
@@ -150,7 +150,7 @@ export async function createCloudPlaylist(userId, playlist) {
     user_id: userId,
     name: playlist.name,
     description: playlist.description || 'Custom user playlist',
-    accent: playlist.accent || '#1DB954',
+    accent: playlist.accent || '#1ED760',
   };
   if (isUuid(playlist.id)) {
     payload.id = playlist.id;
@@ -167,7 +167,7 @@ export async function createCloudPlaylist(userId, playlist) {
     id: data.id,
     name: data.name,
     description: data.description || 'Custom user playlist',
-    accent: data.accent || '#1DB954',
+    accent: data.accent || '#1ED760',
     songIds: [],
   };
 }
@@ -274,3 +274,7 @@ export async function mergeGuestDataIntoCloud(
   }
   return cloud;
 }
+
+
+
+

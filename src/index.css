@@ -1,5 +1,80 @@
 @import "tailwindcss";
 
+@theme {
+  /* ---- DESIGN.md primitive colors ---- */
+  --color-primary: #1ED760;
+  --color-primary-contrast: #000000;
+  --color-secondary: #FFFFFF;
+  --color-tertiary: #7C7C7C;
+  --color-neutral: #121212;
+  --color-surface: #1C1C1C;
+  --color-surface-elevated: #242424;
+  --color-on-surface: #FFFFFF;
+  --color-on-surface-muted: #B3B3B3;
+  --color-border-subtle: #7C7C7C;
+  --color-error: #FF4D4D;
+
+  /* ---- DESIGN.md typography ---- */
+  /* Uses SpotifyMixUITitle / SpotifyMixUI if locally licensed, falling back to loaded Plus Jakarta Sans / Inter */
+  --font-spotify-title: "SpotifyMixUITitle", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-spotify-ui: "SpotifyMixUI", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* ---- DESIGN.md typography scale ---- */
+  --text-headline-display: 24px / 29px;
+  --text-headline-lg: 22px / 26px;
+  --text-headline-md: 18px / 22px;
+  --text-body-lg: 16px / 1.4;
+  --text-body-md: 14px / 1.4;
+  --text-body-sm: 12px / 1.35;
+  --text-label-lg: 16px / 1.2;
+  --text-label-md: 14px / 1.2;
+  --text-label-sm: 12px / 1.2;
+  --text-caption: 12px / 1.35;
+  --text-nav-link: 16px / 1.2;
+
+  --font-weight-headline: 400;
+  --font-weight-body: 400;
+  --font-weight-label: 700;
+  --font-weight-caption: 400;
+
+  --letter-spacing-tracking: 0px;
+
+  /* ---- DESIGN.md rounded ---- */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* ---- DESIGN.md spacing (prefixed --space-* so Tailwind v4 max-w-* utilities are not overridden) ---- */
+  --space-xs: 2px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-gutter: 32px;
+  --space-section: 48px;
+  --space-page: 64px;
+
+  /* ---- DESIGN.md component sizes ---- */
+  --height-button-primary: 48px;
+  --height-button-secondary: 48px;
+  --height-button-tertiary: 40px;
+  --height-input: 48px;
+  --height-icon-button: 40px;
+  --width-icon-button: 40px;
+
+  --padding-button-primary: 8px 32px;
+  --padding-button-secondary: 8px 32px;
+  --padding-button-tertiary: 8px 16px;
+  --padding-input: 12px 16px;
+  --padding-chip: 4px 10px;
+  --padding-card: 16px;
+  --padding-card-elevated: 16px;
+  --padding-sidebar: 24px;
+}
+
 @layer base {
   :root {
     color-scheme: dark;
@@ -15,95 +90,400 @@
     height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #121212;
-    color: #ffffff;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--color-neutral);
+    color: var(--color-on-surface);
+    font-family: var(--font-spotify-ui);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0px;
+    overflow: hidden;
+    overflow-x: hidden;
+    overflow-x: clip;
+    max-width: 100%;
+    width: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent any element from causing horizontal overflow */
+  * {
+    max-width: 100%;
+  }
+
+  /* Mobile/touch-friendly tap targets scoped to coarse pointers so desktop rows remain dense */
+  @media (pointer: coarse) {
+    button,
+    a,
+    [role="button"] {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
+  /* Ensure zero horizontal scrolling on mobile & tablet */
+  @media (max-width: 768px) {
+    html,
+    body,
+    #root {
+      overflow-x: clip !important;
+      max-width: 100vw !important;
+    }
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-spotify-title);
+    font-weight: 400;
+    letter-spacing: 0px;
+    text-wrap: balance;
   }
 
   /* Custom sleek dark scrollbar */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.12);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  /* Hide scrollbars cleanly for horizontal pill rows & shelves */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  /* Shimmer skeleton loader */
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  .skeleton-shimmer {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 25%,
+      rgba(255, 255, 255, 0.1) 50%,
+      rgba(255, 255, 255, 0.04) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite linear;
+  }
+
+  /* Subtle entrance fade */
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-fade-in {
+    animation: fade-in-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Equalizer animation */
+  @keyframes eq-bar {
+    0%, 100% { transform: scaleY(0.25); }
+    50% { transform: scaleY(1); }
+  }
+
+  .animate-eq-1 { animation: eq-bar 0.72s ease-in-out infinite; transform-origin: bottom; }
+  .animate-eq-2 { animation: eq-bar 0.54s ease-in-out 0.15s infinite; transform-origin: bottom; }
+  .animate-eq-3 { animation: eq-bar 0.82s ease-in-out 0.28s infinite; transform-origin: bottom; }
+
+  /* Custom hover-to-scrub range slider */
+  input[type='range'].spotify-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    transition: height 0.15s ease;
+  }
+
+  input[type='range'].spotify-slider::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    transition: height 0.15s ease;
+  }
+
+  .slider-group:hover input[type='range'].spotify-slider::-webkit-slider-runnable-track {
+    height: 5px;
+  }
+
+  input[type='range'].spotify-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: #ffffff;
+    margin-top: -4px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+
+  .slider-group:hover input[type='range'].spotify-slider::-webkit-slider-thumb,
+  input[type='range'].spotify-slider:focus::-webkit-slider-thumb,
+  input[type='range'].spotify-slider:active::-webkit-slider-thumb {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+
+  input[type='range'].spotify-slider::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: none;
+    border-radius: 9999px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+
+  .slider-group:hover input[type='range'].spotify-slider::-moz-range-thumb,
+  input[type='range'].spotify-slider:active::-moz-range-thumb {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+
+  /* Focus-visible replacement for outline-none */
+  *:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Remove default focus outline on click, keep on keyboard */
+  *:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  /* Hide native browser search cancel X so custom clear button is never duplicated */
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
   }
 }
 
-/* Custom range slider for progress bar & volume */
-input[type='range'].spotify-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
+/* ---- DESIGN.md component utilities (layered so Tailwind utilities like hidden / md:hidden / pl-10 win) ---- */
+@layer components {
+  /* ===== Button States (Part A) =====
+     All transforms are lift/press only; colors unchanged per design rules.
+     Durations 150–400ms, transform/opacity only. */
 
-input[type='range'].spotify-slider::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 9999px;
-}
-
-input[type='range'].spotify-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  background: #ffffff;
-  margin-top: -4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
-  opacity: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-
-.slider-group:hover input[type='range'].spotify-slider::-webkit-slider-thumb,
-input[type='range'].spotify-slider:focus::-webkit-slider-thumb,
-input[type='range'].spotify-slider:active::-webkit-slider-thumb {
-  opacity: 1;
-}
-
-input[type='range'].spotify-slider::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: none;
-  border-radius: 9999px;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.slider-group:hover input[type='range'].spotify-slider::-moz-range-thumb,
-input[type='range'].spotify-slider:active::-moz-range-thumb {
-  opacity: 1;
-}
-
-@keyframes eq-bar {
-  0%,
-  100% {
-    transform: scaleY(0.28);
+  /* 1. Default: already clickable (existing bg/cursor). */
+  /* 2. Hover: small lift */
+  .btn-lift {
+    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
   }
-  50% {
-    transform: scaleY(1);
+  .btn-lift:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  /* 3. Pressed: slight shrink on click */
+  .btn-press:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  /* 4. Focus: clear ring for keyboard users */
+  .btn-focus:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.45), 0 0 0 1px rgba(30, 215, 96, 0.9);
+  }
+
+  /* 5. Loading: spinner, keeps same width, hides label */
+  .btn-loading {
+    position: relative;
+    overflow: hidden;
+    color: transparent !important;
+    pointer-events: none;
+  }
+  .btn-loading::after {
+    content: "";
+    position: absolute;
+    inset: 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    border: 2px solid rgba(30, 215, 96, 0.3);
+    border-top-color: #1ED760;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* 6. Disabled: grey + not-allowed, no lift/press */
+  button:disabled,
+  .btn-disabled {
+    opacity: 0.55 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+    pointer-events: none;
+  }
+  button:disabled:hover,
+  .btn-disabled:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  /* 7. Success: checkmark confirms action where clicked */
+  .btn-success {
+    position: relative;
+    color: #000 !important;
+  }
+  .btn-success::after {
+    content: "✓";
+    position: absolute;
+    inset: 50%;
+    margin: auto;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    animation: checkPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes checkPop {
+    0% { transform: scale(0); opacity: 0; }
+    60% { transform: scale(1.3); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Reduced motion: cancel button motion transforms & loading/spin animations */
+  @media (prefers-reduced-motion: reduce) {
+    .btn-lift:hover:not(:disabled) { transform: none !important; }
+    .btn-press:active:not(:disabled) { transform: none !important; }
+    .btn-loading::after { animation: none !important; }
+    .btn-success::after { animation: none !important; }
+    button:focus-visible {
+      box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.45) !important;
+    }
+  }
+
+  .btn-primary {
+    @apply bg-secondary text-primary-contrast text-label-md font-label font-spotify-ui rounded-full px-[32px] py-[8px] h-[48px] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors cursor-pointer select-none;
+  }
+
+  .btn-primary:hover {
+    @apply bg-on-surface opacity-95;
+  }
+
+  .btn-secondary {
+    @apply bg-transparent text-secondary border border-border-subtle text-label-md font-label font-spotify-ui rounded-full px-[32px] py-[8px] h-[48px] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors cursor-pointer select-none;
+  }
+
+  .btn-secondary:hover {
+    @apply border-secondary;
+  }
+
+  .btn-tertiary {
+    @apply bg-transparent text-on-surface-muted text-label-md font-label font-spotify-ui rounded-full px-[16px] py-[8px] h-[40px] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors cursor-pointer select-none;
+  }
+
+  .btn-tertiary:hover {
+    @apply text-secondary;
+  }
+
+  .icon-button {
+    @apply bg-surface-elevated text-on-surface rounded-full w-[40px] h-[40px] inline-flex items-center justify-center transition-colors cursor-pointer select-none shrink-0;
+  }
+
+  .icon-button:hover {
+    @apply bg-surface-elevated/80 text-secondary;
+  }
+
+  .input {
+    @apply bg-surface-elevated text-on-surface rounded-full px-[16px] py-[12px] h-[48px] w-full border-none outline-none transition-colors placeholder-on-surface-muted;
+  }
+
+  .input::placeholder {
+    color: var(--color-on-surface-muted);
+  }
+
+  .input:focus {
+    @apply ring-1 ring-primary;
+  }
+
+  .chip {
+    @apply bg-surface-elevated text-on-surface rounded-full px-[10px] py-[4px] text-body-sm font-body inline-flex items-center gap-1 select-none;
+  }
+
+  .card {
+    @apply bg-surface text-on-surface rounded-md p-[16px];
+  }
+
+  .card-elevated {
+    @apply bg-surface-elevated text-on-surface rounded-md p-[16px];
+  }
+
+  .sidebar-shell {
+    @apply bg-neutral text-on-surface rounded-md p-[24px];
+  }
+
+  .section-heading {
+    @apply text-headline-lg font-spotify-title text-on-surface;
+  }
+
+  .section {
+    @apply mt-[48px];
+  }
+
+  .page {
+    @apply mt-[64px];
+  }
+
+
+}
+
+/* Tonal surface panel aligned strictly to spotify.com-DESIGN.md (flat, no heavy shadows) */
+.glass-panel {
+  background-color: var(--color-surface);
+  border: 1px solid rgba(124, 124, 124, 0.3);
+}
+
+.glow-green {
+  box-shadow: none;
+}
+
+.hero-mesh {
+  background: linear-gradient(180deg, #1c1c1c 0%, #121212 220px, #121212 100%);
+}
+
+/* Accessibility: honor OS high-contrast mode */
+@media (prefers-contrast: more) {
+  :root {
+    --color-neutral: #000000;
+    --color-surface: #0a0a0a;
+    --color-surface-elevated: #161616;
+    --color-on-surface-muted: #e5e5e5;
+    --color-border-subtle: #ffffff;
   }
 }
 
-.animate-eq-1 {
-  animation: eq-bar 0.75s ease-in-out infinite;
-  transform-origin: bottom;
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-fade-in,
+  .animate-eq-1, .animate-eq-2, .animate-eq-3 {
+    animation: none !important;
+  }
 }
-.animate-eq-2 {
-  animation: eq-bar 0.55s ease-in-out 0.15s infinite;
-  transform-origin: bottom;
-}
-.animate-eq-3 {
-  animation: eq-bar 0.85s ease-in-out 0.3s infinite;
-  transform-origin: bottom;
-}
+
+
+

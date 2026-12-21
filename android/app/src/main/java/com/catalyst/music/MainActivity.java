@@ -1,4 +1,4 @@
-package com.vibestream.music;
+package com.catalyst.music;
 
 import android.Manifest;
 import android.content.Intent;

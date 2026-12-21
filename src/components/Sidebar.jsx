@@ -6,8 +6,14 @@ import {
   Heart,
   Plus,
   ListMusic,
-  Music2,
   X,
+  AudioLines,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Podcast,
+  Bookmark,
+  Settings,
+  HelpCircle,
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -15,10 +21,14 @@ export default function Sidebar({
   onNavigate,
   playlists,
   likedCount,
+  savedEpisodesCount = 0,
   onCreatePlaylist,
   mobileOpen,
   onCloseMobile,
+  isCollapsed = false,
+  onToggleCollapse,
 }) {
+  const [libraryFilter, setLibraryFilter] = React.useState('all');
   const navItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'search', label: 'Search', icon: Search },
@@ -30,30 +40,42 @@ export default function Sidebar({
     if (onCloseMobile) onCloseMobile();
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full gap-2 select-none">
+  const sidebarContent = (collapsed = false) => (
+    <div className="flex flex-col h-full gap-3 select-none">
       {/* Primary Navigation Card */}
-      <div className="bg-[#181818] rounded-xl p-3 border border-white/5">
-        <div className="flex items-center justify-between px-3 py-2 mb-2">
+      <div className="bg-[#1C1C1C] rounded-md p-3">
+        <div
+          className={`flex items-center ${
+            collapsed ? 'justify-center py-1.5' : 'justify-between px-2 py-1.5'
+          } mb-2`}
+        >
           <button
             type="button"
             onClick={() => handleNav({ type: 'home' })}
-            className="flex items-center gap-2.5 text-left group cursor-pointer"
+            title="VibeStream Home"
+            className="flex items-center gap-2.5 text-left group cursor-pointer btn-lift btn-press btn-focus"
           >
-            <div className="w-8 h-8 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-[#1DB954]/20 group-hover:scale-105 transition-transform">
-              <Music2 className="w-4 h-4 text-black stroke-[2.5]" />
+            <div className="relative w-9 h-9 rounded-md bg-[#1ED760] flex items-center justify-center shrink-0">
+              <AudioLines className="w-5 h-5 text-[#000000] stroke-[2.5]" />
             </div>
-            <span className="font-bold text-lg tracking-tight text-white">
-              Spotify<span className="text-[#1DB954]">.</span>
-            </span>
+            {!collapsed && (
+              <div>
+                <span className="text-label-lg font-label font-spotify-ui text-white block leading-none">
+                  VibeStream
+                </span>
+                <span className="text-body-sm text-[#B3B3B3] block mt-0.5 leading-none">
+                  Music &amp; Podcasts
+                </span>
+              </div>
+            )}
           </button>
 
-          {onCloseMobile && (
+          {!collapsed && onCloseMobile && (
             <button
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="md:hidden p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors"
+              className="md:hidden p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
             >
               <X className="w-5 h-5" />
             </button>
@@ -69,97 +91,218 @@ export default function Sidebar({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav({ type: item.id })}
-                className={`w-full flex items-center gap-3.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                title={collapsed ? item.label : undefined}
+                aria-label={item.label}
+                className={`relative w-full flex items-center ${
+                  collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                } py-2.5 rounded-md text-nav-link font-label font-spotify-ui transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                   isActive
-                    ? 'bg-[#282828] text-white'
-                    : 'text-[#B3B3B3] hover:text-white hover:bg-white/5'
+                    ? 'bg-[#242424] text-white'
+                    : 'text-[#B3B3B3] hover:text-white hover:bg-[#242424]/70'
                 }`}
               >
+                {isActive && (
+                  <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#1ED760]" />
+                )}
                 <Icon
-                  className={`w-5 h-5 ${isActive ? 'text-[#1DB954]' : ''}`}
+                  className={`w-5 h-5 shrink-0 transition-colors ${
+                    isActive ? 'text-[#1ED760]' : ''
+                  }`}
                 />
-                <span>{item.label}</span>
+                {!collapsed && <span className="text-label-md font-label font-spotify-ui">{item.label}</span>}
               </button>
             );
           })}
         </nav>
       </div>
 
-      {/* Library: Liked Songs + Created Playlists */}
-      <div className="bg-[#181818] rounded-xl p-3 border border-white/5 flex-1 flex flex-col min-h-0">
-        <div className="flex items-center justify-between px-2 py-1.5 mb-2">
+      {/* Library: Liked Songs + Episodes + Created Playlists */}
+      <div className="bg-[#1C1C1C] rounded-md p-2 flex-1 flex flex-col min-h-0">
+        <div
+          className={`flex items-center ${
+            collapsed ? 'flex-col gap-2 py-1' : 'justify-between px-2 py-1.5'
+          } mb-2`}
+        >
           <button
             type="button"
-            onClick={() => handleNav({ type: 'library' })}
-            className="flex items-center gap-2 text-sm font-bold text-[#B3B3B3] hover:text-white transition-colors cursor-pointer"
+            onClick={() =>
+              collapsed && onToggleCollapse
+                ? onToggleCollapse()
+                : handleNav({ type: 'library' })
+            }
+            title={collapsed ? 'Expand Library' : 'Your Library'}
+            aria-label={collapsed ? 'Expand Library' : 'Your Library'}
+            className="flex items-center gap-2 text-sm text-label-md font-label font-spotify-ui text-[#B3B3B3] hover:text-white transition-colors cursor-pointer btn-lift btn-press btn-focus"
           >
-            <Library className="w-5 h-5" />
-            <span>Your Library</span>
+            {collapsed ? (
+              <PanelLeftOpen className="w-5 h-5" />
+            ) : (
+              <>
+                <Library className="w-4 h-4" />
+                <span className="text-label-md font-label font-spotify-ui">Your Library</span>
+              </>
+            )}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              onCreatePlaylist();
-              if (onCloseMobile) onCloseMobile();
-            }}
-            title="Create playlist"
-            aria-label="Create playlist"
-            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-[#282828] transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1 pr-1">
-          {/* Liked Songs */}
-          <button
-            type="button"
-            onClick={() => handleNav({ type: 'liked' })}
-            className={`w-full flex items-center gap-3 p-2 rounded-lg text-left transition-colors cursor-pointer ${
-              activeView.type === 'liked'
-                ? 'bg-[#282828] text-white'
-                : 'hover:bg-white/5 text-[#B3B3B3] hover:text-white'
-            }`}
-          >
-            <div className="w-11 h-11 rounded-md bg-gradient-to-br from-[#450af5] to-[#c4efd9] flex items-center justify-center shrink-0 shadow">
-              <Heart className="w-5 h-5 text-white fill-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p
-                className={`text-sm font-semibold truncate ${
-                  activeView.type === 'liked' ? 'text-[#1DB954]' : 'text-white'
-                }`}
+          <div className="flex items-center gap-1">
+            {!collapsed && onToggleCollapse && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                title="Collapse Library"
+                aria-label="Collapse Library"
+                className="hidden md:flex p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               >
-                Liked Songs
-              </p>
-              <p className="text-xs text-[#B3B3B3] truncate">
-                Playlist · {likedCount} {likedCount === 1 ? 'song' : 'songs'}
-              </p>
-            </div>
-          </button>
-
-          {/* Created Playlists Header */}
-          <div className="pt-3 pb-1 px-2 flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#B3B3B3]">
-              Created Playlists
-            </span>
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 onCreatePlaylist();
                 if (onCloseMobile) onCloseMobile();
               }}
-              className="text-[11px] font-semibold text-[#1DB954] hover:underline cursor-pointer"
+              title="Create playlist"
+              aria-label="Create playlist"
+              className="p-1.5 rounded-full text-[#B3B3B3] hover:text-[#000000] hover:bg-[#1ED760] transition-colors cursor-pointer btn-lift btn-press btn-focus"
             >
-              + New
+              <Plus className="w-4 h-4" />
             </button>
           </div>
+        </div>
 
-          {playlists.length === 0 ? (
-            <div className="px-2 py-4 text-xs text-[#B3B3B3]">
-              No playlists yet. Click + New to create one.
+        {/* Library Filter Chips */}
+        {!collapsed && (
+          <div className="flex items-center gap-1.5 px-2 pb-2 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'playlists', label: 'Playlists' },
+              { id: 'podcasts', label: 'Podcasts' },
+            ].map((chip) => {
+              const active = libraryFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setLibraryFilter(chip.id)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                    active
+                      ? 'bg-white text-[#000000]'
+                      : 'bg-[#242424] text-white hover:bg-[#242424]/80'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto space-y-1 pr-0.5">
+          {/* Liked Songs */}
+          {(libraryFilter === 'all' || libraryFilter === 'playlists') && (
+            <button
+              type="button"
+              onClick={() => handleNav({ type: 'liked' })}
+              title={collapsed ? `Liked Songs (${likedCount})` : undefined}
+              className={`group w-full flex items-center ${
+                collapsed ? 'justify-center p-1.5' : 'gap-3 p-2'
+              } rounded-md text-left transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                activeView.type === 'liked'
+                  ? 'bg-[#242424] text-white'
+                  : 'hover:bg-[#242424]/70 text-[#B3B3B3] hover:text-white'
+              }`}
+            >
+              <div className="w-11 h-11 rounded-sm bg-[#242424] border border-[#1ED760]/40 flex items-center justify-center shrink-0">
+                <Heart className="w-5 h-5 text-[#1ED760] fill-[#1ED760]" />
+              </div>
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={`text-sm font-semibold truncate ${
+                      activeView.type === 'liked' ? 'text-[#1ED760]' : 'text-white'
+                    }`}
+                  >
+                    Liked Songs
+                  </p>
+                  <p className="text-xs text-[#B3B3B3] truncate">
+                    Playlist · {likedCount} {likedCount === 1 ? 'song' : 'songs'}
+                  </p>
+                </div>
+              )}
+            </button>
+          )}
+
+          {/* Your Episodes (Podcasts) */}
+          {(libraryFilter === 'all' || libraryFilter === 'podcasts') && (
+            <button
+              type="button"
+              onClick={() => handleNav({ type: 'episodes' })}
+              title={collapsed ? `Your Episodes (${savedEpisodesCount})` : undefined}
+              className={`group w-full flex items-center ${
+                collapsed ? 'justify-center p-1.5' : 'gap-3 p-2'
+              } rounded-md text-left transition-colors cursor-pointer ${
+                activeView.type === 'episodes'
+                  ? 'bg-[#242424] text-white'
+                  : 'hover:bg-[#242424]/70 text-[#B3B3B3] hover:text-white'
+              }`}
+            >
+              <div className="w-11 h-11 rounded-sm bg-[#242424] border border-[#7C7C7C]/30 flex items-center justify-center shrink-0">
+                <Bookmark className="w-5 h-5 text-[#1ED760]" />
+              </div>
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={`text-sm font-semibold truncate ${
+                      activeView.type === 'episodes' ? 'text-[#1ED760]' : 'text-white'
+                    }`}
+                  >
+                    Your Episodes
+                  </p>
+                  <p className="text-xs text-[#B3B3B3] truncate">
+                    Podcasts · {savedEpisodesCount} saved
+                  </p>
+                </div>
+              )}
+            </button>
+          )}
+
+          {/* Created Playlists Header */}
+          {(libraryFilter === 'all' || libraryFilter === 'playlists') && !collapsed && (
+            <div className="pt-3 pb-1 px-2 flex items-center justify-between">
+              <span className="text-label-sm font-label text-[#B3B3B3]">
+                Created playlists
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onCreatePlaylist();
+                  if (onCloseMobile) onCloseMobile();
+                }}
+                className="text-xs font-semibold text-[#1ED760] hover:underline cursor-pointer btn-lift btn-press btn-focus"
+              >
+                + New
+              </button>
             </div>
-          ) : (
+          )}
+
+          {libraryFilter !== 'podcasts' && playlists.length === 0 ? (
+            !collapsed && (
+              <div className="mx-1 mt-1 p-3 rounded-md bg-[#242424] border border-dashed border-[#7C7C7C]/40 text-center">
+                <p className="text-xs text-[#B3B3B3]">No playlists yet.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCreatePlaylist();
+                    if (onCloseMobile) onCloseMobile();
+                  }}
+                  className="mt-2 px-4 py-1.5 rounded-full bg-white text-[#000000] text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer btn-lift btn-press btn-focus"
+                >
+                  Create one
+                </button>
+              </div>
+            )
+          ) : libraryFilter !== 'podcasts' ? (
             playlists.map((pl) => {
               const isSelected =
                 activeView.type === 'playlist' && activeView.id === pl.id;
@@ -168,64 +311,105 @@ export default function Sidebar({
                   key={pl.id}
                   type="button"
                   onClick={() => handleNav({ type: 'playlist', id: pl.id })}
-                  className={`w-full flex items-center gap-3 p-2 rounded-lg text-left transition-colors cursor-pointer ${
+                  title={collapsed ? `${pl.name} (${pl.songIds.length})` : undefined}
+                  className={`group w-full flex items-center ${
+                    collapsed ? 'justify-center p-1.5' : 'gap-3 p-2'
+                  } rounded-md text-left transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                     isSelected
-                      ? 'bg-[#282828] text-white'
-                      : 'hover:bg-white/5 text-[#B3B3B3] hover:text-white'
+                      ? 'bg-[#242424] text-white'
+                      : 'hover:bg-[#242424]/70 text-[#B3B3B3] hover:text-white'
                   }`}
                 >
                   <div
-                    className="w-11 h-11 rounded-md flex items-center justify-center shrink-0 border border-white/10"
-                    style={{
-                      background: `linear-gradient(135deg, ${pl.accent || '#1DB954'}33, #121212)`,
-                    }}
+                    className="w-11 h-11 rounded-sm flex items-center justify-center shrink-0 bg-[#242424] border border-[#7C7C7C]/20"
                   >
                     <ListMusic
                       className="w-5 h-5"
-                      style={{ color: pl.accent || '#1DB954' }}
+                      style={{ color: pl.accent || '#1ED760' }}
                     />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`text-sm font-semibold truncate ${
-                        isSelected ? 'text-[#1DB954]' : 'text-white'
-                      }`}
-                    >
-                      {pl.name}
-                    </p>
-                    <p className="text-xs text-[#B3B3B3] truncate">
-                      Playlist · {pl.songIds.length}{' '}
-                      {pl.songIds.length === 1 ? 'song' : 'songs'}
-                    </p>
-                  </div>
+                  {!collapsed && (
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`text-sm font-semibold truncate ${
+                          isSelected ? 'text-[#1ED760]' : 'text-white'
+                        }`}
+                      >
+                        {pl.name}
+                      </p>
+                      <p className="text-xs text-[#B3B3B3] truncate">
+                        {pl.songIds.length}{' '}
+                        {pl.songIds.length === 1 ? 'song' : 'songs'}
+                      </p>
+                    </div>
+                  )}
                 </button>
               );
             })
+          ) : (
+            !collapsed && (
+              <button
+                type="button"
+                onClick={() => handleNav({ type: 'section', slug: 'popular-podcasts' })}
+                className="w-full mt-2 p-3 rounded-md bg-[#242424] hover:bg-[#242424]/80 text-left flex items-center gap-2.5 cursor-pointer btn-lift btn-press btn-focus"
+              >
+                <Podcast className="w-4 h-4 text-[#1ED760] shrink-0" />
+                <span className="text-xs font-medium text-white">Browse podcasts</span>
+              </button>
+            )
           )}
         </div>
+        {/* Mobile Drawer Footer Navigation */}
+        {!collapsed && (
+          <div className="md:hidden pt-2 mt-2 border-t border-[#7C7C7C]/20 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleNav({ type: 'account' })}
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-[#242424] text-xs font-semibold text-white cursor-pointer btn-lift btn-press btn-focus"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#B3B3B3]" />
+              <span>Settings</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav({ type: 'support' })}
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-[#242424] text-xs font-semibold text-white cursor-pointer btn-lift btn-press btn-focus"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-[#B3B3B3]" />
+              <span>Help</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col h-full p-2 pr-0 bg-black">
-        {sidebarContent}
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`hidden md:flex shrink-0 flex-col h-full p-4 bg-[#121212] transition-[width] duration-200 ${
+          isCollapsed ? 'md:w-[88px]' : 'md:w-[272px]'
+        }`}
+      >
+        {sidebarContent(isCollapsed)}
       </aside>
 
       {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/80"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-10 w-76 max-w-[85vw] h-full bg-black p-2">
-            {sidebarContent}
+          <aside className="relative z-10 w-76 max-w-[85vw] h-full bg-[#121212] p-6 border-r border-[#7C7C7C]/30">
+            {sidebarContent(false)}
           </aside>
         </div>
       )}
     </>
   );
 }
+
+
+

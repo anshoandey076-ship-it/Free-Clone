@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: vibestream-audio-api
+    name: catalyst-audio-api
     runtime: docker
     dockerfilePath: ./server/Dockerfile
     dockerContext: .

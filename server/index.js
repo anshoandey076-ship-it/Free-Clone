@@ -22,31 +22,48 @@ app.use(
   })
 );
 
-// Health check for Render / Railway / Tauri startup probe
-app.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'vibestream-audio-api' });
+// Basic security headers for API and optional static hosting
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
 });
 
-// Mount YouTube Music search, home, artist, and audio-only streaming endpoints
-// Handles: /api/home, /api/search, /api/artist, /api/audio-info, /api/audio
+// Health check for Render / Railway / Tauri startup probe
+app.get('/health', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'catalyst-audio-api',
+    version: '1.0.0',
+    uptime: Math.round(process.uptime()),
+  });
+});
+
+// Mount music search, home, artist, podcast, and audio-only streaming endpoints
+// Handles: /api/home, /api/search, /api/artist, /api/podcasts, /api/podcast, /api/audio-info, /api/audio
 app.use(createMusicApiMiddleware());
 
 // Optional: serve built frontend when SERVE_STATIC=true
 if (process.env.SERVE_STATIC === 'true') {
   const distDir = path.join(rootDir, 'dist');
   app.use(express.static(distDir));
-  app.get('*', (_req, res) => {
+  // Express 5 safe SPA catch-all middleware
+  app.use((_req, res) => {
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`[VibeStream Audio Server] Listening on http://${HOST}:${PORT}`);
-  console.log('  Endpoints: /health, /api/home, /api/search, /api/artist, /api/audio-info, /api/audio');
+  console.log(`[Catalyst Audio Server] Listening on http://${HOST}:${PORT}`);
+  console.log(
+    '  Endpoints: /health, /api/home, /api/search, /api/artist, /api/podcasts, /api/podcast, /api/audio-info, /api/audio'
+  );
 });
 
 function shutdown() {
-  console.log('[VibeStream Audio Server] Shutting down...');
+  console.log('[Catalyst Audio Server] Shutting down...');
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();
 }

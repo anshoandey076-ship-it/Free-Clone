@@ -7,13 +7,36 @@ on:
   workflow_dispatch:
 
 env:
-  VITE_API_BASE_URL: https://vibestream-audio-api.onrender.com
+  VITE_API_BASE_URL: https://catalyst-audio-api.onrender.com
   VITE_SUPABASE_URL: https://stzixyxqvqpicmiweisd.supabase.co
   VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
 
 jobs:
+  verify:
+    name: Test & Build Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Verify production build
+        run: npm run build
+
   build-windows:
     name: Build Windows (.exe)
+    needs: verify
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -42,12 +65,13 @@ jobs:
       - name: Upload Windows .exe installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VibeStream-Windows-exe
+          name: Catalyst-Windows-exe
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
   build-android:
     name: Build Android (.apk)
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -91,6 +115,6 @@ jobs:
       - name: Upload Android .apk artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VibeStream-Android-apk
+          name: Catalyst-Android-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

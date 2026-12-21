@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Play,
   Pause,
@@ -7,14 +7,34 @@ import {
   Plus,
   Trash2,
   BadgeCheck,
-  Sparkles,
   ArrowLeft,
   Loader2,
   RefreshCw,
+  Filter,
+  Music,
+  Users,
+  Layout,
+  Clock,
+  Shuffle,
+  Disc3,
+  Podcast,
+  Bookmark,
+  BookmarkCheck,
+  Pencil,
+  Check,
+  X,
+  Search as SearchIcon,
+  AlertCircle,
 } from 'lucide-react';
 import SongCard from './SongCard';
 import ArtistCard from './ArtistCard';
+import ShowCard from './ShowCard';
 import TrackRow from './TrackRow';
+import PodcastShowView from './PodcastShowView';
+import AccountView from './AccountView';
+import { SupportView, LegalView } from './InfoPages';
+import { SECTION_TITLES } from '../lib/routes';
+import { formatTime } from '../data/musicData';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -27,15 +47,78 @@ function SongSkeletonGrid({ count = 10 }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div
-          key={i}
-          className="rounded-xl p-3 sm:p-3.5 bg-[#181818] border border-white/5 animate-pulse"
-        >
-          <div className="aspect-square w-full rounded-lg bg-[#282828] mb-3" />
-          <div className="h-3.5 bg-[#282828] rounded w-3/4 mb-2" />
-          <div className="h-3 bg-[#282828] rounded w-1/2" />
+        <div key={i} className="rounded-md p-4 bg-[#1C1C1C]">
+          <div className="aspect-square w-full rounded-md skeleton-shimmer mb-3" />
+          <div className="h-3.5 skeleton-shimmer rounded-sm w-3/4 mb-2" />
+          <div className="h-3 skeleton-shimmer rounded-sm w-1/2" />
         </div>
       ))}
+    </div>
+  );
+}
+
+function HorizontalShelf({ title, badge, onShowAll, children }) {
+  return (
+    <section>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h2 className="text-headline-lg font-spotify-title text-white truncate">
+            {title}
+          </h2>
+          {badge != null && (
+            <span className="chip text-[#B3B3B3] shrink-0">{badge}</span>
+          )}
+        </div>
+        {onShowAll && (
+          <button
+            type="button"
+            onClick={onShowAll}
+            className="btn-tertiary h-8 px-3 text-label-sm font-label shrink-0 btn-lift btn-press btn-focus"
+          >
+            Show all
+          </button>
+        )}
+      </div>
+      <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function TrackTableHeader() {
+  return (
+    <div className="grid grid-cols-[28px_1fr_auto] sm:grid-cols-[36px_1.5fr_1fr_auto] items-center gap-3 px-3 py-2 border-b border-[#7C7C7C]/30 text-caption text-[#B3B3B3] select-none mb-1">
+      <span className="text-center">#</span>
+      <span>Title</span>
+      <span className="hidden sm:block">Album</span>
+      <span className="flex items-center justify-end pr-2">
+        <Clock className="w-3.5 h-3.5" aria-label="Duration" />
+      </span>
+    </div>
+  );
+}
+
+function ErrorCard({ message, onRetry }) {
+  return (
+    <div
+      role="alert"
+      className="bg-[#1C1C1C] border border-[#FF4D4D] rounded-md p-5 flex items-start gap-3"
+    >
+      <AlertCircle className="w-5 h-5 text-[#FF4D4D] shrink-0 mt-0.5" />
+      <div className="space-y-2.5 min-w-0 flex-1">
+        <p className="text-body-md text-white break-words">{message}</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="btn-secondary h-[40px] px-5 btn-lift btn-press btn-focus"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Try again</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -43,6 +126,8 @@ function SongSkeletonGrid({ count = 10 }) {
 export default function MainContent({
   trendingSongs,
   popularArtists,
+  popularPodcasts = [],
+  recentlyPlayed = [],
   homeLoading,
   homeError,
   onRetryHome,
@@ -51,248 +136,710 @@ export default function MainContent({
   searchError,
   artistDetail,
   artistLoading,
+  podcastDetail,
+  podcastLoading,
+  podcastError,
+  onRetryPodcast,
   trackMap,
   playlists,
   likedIds,
+  followedArtistIds = [],
+  savedEpisodes = [],
+  episodeProgress = {},
   activeView,
   searchQuery,
   currentSong,
   isPlaying,
   isLoadingAudio,
+  user,
+  syncStatus,
+  audioQuality,
+  playbackRate,
+  onAudioQualityChange,
+  onPlaybackRateChange,
+  onOpenAuth,
+  onSignOut,
+  onOpenEqualizer,
+  onResetLocalCache,
   onNavigate,
+  onGoBack,
   onPlayToggle,
   onPlayQueue,
   onPlayArtist,
   onToggleLike,
+  onToggleFollowArtist,
+  onToggleSaveEpisode,
   onAddToPlaylist,
   onRemoveFromPlaylist,
+  onUpdatePlaylist,
+  onReorderPlaylistTrack,
   onDeletePlaylist,
   onCreatePlaylist,
   onSelectGenreSearch,
+  onAddToQueue,
+  onPlayNext,
 }) {
+  const [searchFilter, setSearchFilter] = useState('all');
+  const [homeFilter, setHomeFilter] = useState('all');
+  const [playlistFilter, setPlaylistFilter] = useState('');
+  const [playlistSort, setPlaylistSort] = useState('custom');
+  const [editingPlaylistId, setEditingPlaylistId] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+
+  const savedEpisodeIds = useMemo(
+    () => savedEpisodes.map((ep) => ep.id),
+    [savedEpisodes]
+  );
+
   const normalizedQuery = searchQuery.trim();
 
-  // LIVE SEARCH RESULTS VIEW (triggered whenever user types in the top search bar)
+  // NOT FOUND VIEW
+  if (activeView.type === 'notfound') {
+    return null;
+  }
+
+  // ACCOUNT & SETTINGS VIEW
+  if (activeView.type === 'account') {
+    return (
+      <AccountView
+        user={user}
+        syncStatus={syncStatus}
+        audioQuality={audioQuality}
+        onAudioQualityChange={onAudioQualityChange}
+        playbackRate={playbackRate}
+        onPlaybackRateChange={onPlaybackRateChange}
+        onOpenAuth={onOpenAuth}
+        onSignOut={onSignOut}
+        onOpenEqualizer={onOpenEqualizer}
+        onResetLocalCache={onResetLocalCache}
+        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+      />
+    );
+  }
+
+  // SUPPORT & HELP VIEW
+  if (activeView.type === 'support') {
+    return (
+      <SupportView
+        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+      />
+    );
+  }
+
+  // LEGAL VIEW (PRIVACY / TERMS)
+  if (activeView.type === 'legal') {
+    return (
+      <LegalView
+        page={activeView.page}
+        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+        onSwitchPage={(page) => onNavigate({ type: 'legal', page })}
+      />
+    );
+  }
+
+  // PODCAST SHOW DETAIL VIEW
+  if (activeView.type === 'show') {
+    return (
+      <PodcastShowView
+        showDetail={podcastDetail}
+        loading={podcastLoading}
+        error={podcastError}
+        currentSong={currentSong}
+        isPlaying={isPlaying}
+        isLoadingAudio={isLoadingAudio}
+        savedEpisodeIds={savedEpisodeIds}
+        episodeProgress={episodeProgress}
+        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+        onRetry={onRetryPodcast}
+        onPlayEpisode={(ep, list) => onPlayToggle(ep, list)}
+        onToggleSaveEpisode={onToggleSaveEpisode}
+      />
+    );
+  }
+
+  // LIVE SEARCH RESULTS VIEW
   if (normalizedQuery) {
-    const { songs: searchSongs, artists: searchArtists } = searchResults;
+    const {
+      songs: searchSongs = [],
+      artists: searchArtists = [],
+      podcasts: searchPodcasts = [],
+    } = searchResults;
     const topSong = searchSongs[0];
+    const matchingPlaylists = playlists.filter((pl) =>
+      pl.name.toLowerCase().includes(normalizedQuery.toLowerCase())
+    );
+    const albumsMap = new Map();
+    for (const s of searchSongs) {
+      const alb = s.album && s.album !== 'Single' ? s.album : '';
+      if (alb && !albumsMap.has(alb.toLowerCase())) {
+        albumsMap.set(alb.toLowerCase(), { name: alb, song: s });
+      }
+    }
+    const matchingAlbums = Array.from(albumsMap.values());
+
+    const filterPills = [
+      { id: 'all', label: 'All', icon: Filter },
+      { id: 'songs', label: 'Songs', icon: Music },
+      { id: 'artists', label: 'Artists', icon: Users },
+      { id: 'podcasts', label: 'Podcasts', icon: Podcast },
+      { id: 'playlists', label: 'Playlists', icon: ListMusic },
+      { id: 'albums', label: 'Albums', icon: Layout },
+    ];
+
+    const showSongs = searchFilter === 'all' || searchFilter === 'songs';
+    const showArtists = searchFilter === 'all' || searchFilter === 'artists';
+    const showPodcasts = searchFilter === 'all' || searchFilter === 'podcasts';
+    const showPlaylists = searchFilter === 'all' || searchFilter === 'playlists';
+    const showAlbums = searchFilter === 'albums';
 
     return (
-      <div className="px-4 sm:px-6 py-5 space-y-8">
+      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8 animate-fade-in">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-bold text-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-headline-display font-spotify-title text-white truncate">
               Results for &ldquo;{normalizedQuery}&rdquo;
             </h1>
             {searchLoading && (
-              <Loader2 className="w-5 h-5 animate-spin text-[#1DB954]" />
+              <Loader2 className="w-5 h-5 animate-spin text-[#1ED760] shrink-0" />
             )}
           </div>
           {!searchLoading && (
-            <span className="text-xs text-[#B3B3B3]">
+            <span className="text-caption text-[#B3B3B3]">
               {searchSongs.length} {searchSongs.length === 1 ? 'song' : 'songs'} ·{' '}
               {searchArtists.length}{' '}
-              {searchArtists.length === 1 ? 'artist' : 'artists'}
+              {searchArtists.length === 1 ? 'artist' : 'artists'} ·{' '}
+              {searchPodcasts.length}{' '}
+              {searchPodcasts.length === 1 ? 'podcast' : 'podcasts'}
             </span>
           )}
         </div>
 
-        {searchError && (
-          <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-sm text-red-300">
-            Search error: {searchError}
-          </div>
+        {searchError && <ErrorCard message={`Search error: ${searchError}`} />}
+
+        {/* Instant Search Filter Chips */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {filterPills.map((pill) => {
+            const Icon = pill.icon;
+            const active = searchFilter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setSearchFilter(pill.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                  active
+                    ? 'bg-white text-[#000000]'
+                    : 'bg-[#242424] text-white hover:bg-[#242424]/80'
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    active ? 'text-[#000000]' : 'text-[#B3B3B3]'
+                  }`}
+                />
+                <span>{pill.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {showPlaylists && matchingPlaylists.length > 0 && (
+          <section>
+            <h2 className="text-headline-lg font-spotify-title text-white mb-3">
+              Playlists
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {matchingPlaylists.map((pl) => (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={() => onNavigate({ type: 'playlist', id: pl.id })}
+                  className="text-left rounded-md p-4 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-md flex items-center justify-center mb-3 bg-[#242424]">
+                    <ListMusic
+                      className="w-5 h-5"
+                      style={{ color: pl.accent || '#1ED760' }}
+                    />
+                  </div>
+                  <p className="font-bold text-sm text-white truncate">{pl.name}</p>
+                  <p className="text-xs text-[#B3B3B3]">{pl.songIds.length} songs</p>
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
-        {searchLoading && searchSongs.length === 0 ? (
-          <SongSkeletonGrid count={5} />
-        ) : searchSongs.length === 0 && searchArtists.length === 0 ? (
-          <div className="bg-[#181818] border border-white/5 rounded-2xl p-10 text-center">
-            <p className="text-lg font-semibold text-white mb-1">
-              No live tracks found
-            </p>
-            <p className="text-sm text-[#B3B3B3]">
-              Try searching for a different song title or artist name.
-            </p>
-          </div>
-        ) : (
-          <>
-            {topSong && (
-              <section className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6">
-                <div>
-                  <h2 className="text-lg font-bold text-white mb-3">Top Result</h2>
+        {showAlbums && (
+          <section>
+            <h2 className="text-headline-lg font-spotify-title text-white mb-3">
+              Albums
+            </h2>
+            {matchingAlbums.length === 0 ? (
+              <p className="text-sm text-[#B3B3B3]">
+                No matching albums found for &ldquo;{normalizedQuery}&rdquo;.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                {matchingAlbums.map(({ name, song }) => (
                   <div
-                    onClick={() => onPlayToggle(topSong, searchSongs)}
-                    className="group bg-[#181818] hover:bg-[#242424] border border-white/5 rounded-xl p-5 transition-colors cursor-pointer relative"
+                    key={name}
+                    onClick={() => onPlayToggle(song, searchSongs)}
+                    className="group rounded-md p-4 bg-[#1C1C1C] hover:bg-[#242424] cursor-pointer transition-colors"
                   >
                     <img
-                      src={topSong.cover}
-                      alt={topSong.title}
+                      src={song.cover}
+                      alt={name}
                       onError={(e) => {
-                        const fb = `https://i.ytimg.com/vi/${topSong.id}/hqdefault.jpg`;
-                        if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+                        if (!e.currentTarget.dataset.fallback) {
+                          e.currentTarget.dataset.fallback = '1';
+                          e.currentTarget.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
+                        }
                       }}
-                      className="w-24 h-24 rounded-lg shadow-xl mb-4 object-cover bg-[#121212]"
+                      className="aspect-square w-full rounded-md object-cover mb-3 bg-[#121212]"
                     />
-                    <h3 className="text-2xl font-extrabold text-white truncate">
-                      {topSong.title}
-                    </h3>
-                    <p className="text-sm text-[#B3B3B3] mt-1 truncate">
-                      Song ·{' '}
-                      <span className="text-white font-medium">
-                        {topSong.artist}
-                      </span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onPlayToggle(topSong, searchSongs);
-                      }}
-                      aria-label={`Play ${topSong.title}`}
-                      className="absolute bottom-5 right-5 w-12 h-12 rounded-full bg-[#1DB954] hover:bg-[#1ED760] text-black flex items-center justify-center shadow-xl hover:scale-105 transition-transform cursor-pointer"
-                    >
-                      {currentSong?.id === topSong.id && isLoadingAudio ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-black" />
-                      ) : currentSong?.id === topSong.id && isPlaying ? (
-                        <Pause className="w-5 h-5 fill-black" />
-                      ) : (
-                        <Play className="w-5 h-5 fill-black ml-0.5" />
-                      )}
-                    </button>
+                    <p className="text-label-md font-label text-white truncate">{name}</p>
+                    <p className="text-body-sm text-[#B3B3B3] truncate">{song.artist}</p>
                   </div>
-                </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-                <div>
-                  <h2 className="text-lg font-bold text-white mb-3">Songs</h2>
-                  <div className="space-y-1">
-                    {searchSongs.slice(0, 6).map((song, idx) => (
-                      <TrackRow
+        {!showSongs &&
+          !showArtists &&
+          !showPodcasts &&
+          showPlaylists &&
+          matchingPlaylists.length === 0 && (
+            <p className="text-sm text-[#B3B3B3]">
+              No playlists match &ldquo;{normalizedQuery}&rdquo;.
+            </p>
+          )}
+
+        {showSongs &&
+          (searchLoading && searchSongs.length === 0 ? (
+            <SongSkeletonGrid count={5} />
+          ) : searchSongs.length === 0 &&
+            searchArtists.length === 0 &&
+            searchPodcasts.length === 0 ? (
+            <div className="bg-[#1C1C1C] rounded-md p-10 text-center">
+              <p className="text-headline-md text-white mb-1">No results found</p>
+              <p className="text-body-md text-[#B3B3B3]">
+                Try searching for a different song title, artist, or podcast name.
+              </p>
+            </div>
+          ) : (
+            <>
+              {topSong && searchFilter === 'all' && (
+                <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-6">
+                  <div className="min-w-0">
+                    <h2 className="text-headline-lg font-spotify-title text-white mb-3">
+                      Top result
+                    </h2>
+                    <div
+                      onClick={() => onPlayToggle(topSong, searchSongs)}
+                      className="group rounded-md p-5 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer relative"
+                    >
+                      <img
+                        src={topSong.cover}
+                        alt={topSong.title}
+                        onError={(e) => {
+                          if (!e.currentTarget.dataset.fallback) {
+                            e.currentTarget.dataset.fallback = '1';
+                            e.currentTarget.src = `https://i.ytimg.com/vi/${topSong.id}/hqdefault.jpg`;
+                          }
+                        }}
+                        className="w-24 h-24 rounded-md mb-4 object-cover bg-[#121212]"
+                      />
+                      <h3 className="text-headline-display font-spotify-title text-white truncate">
+                        {topSong.title}
+                      </h3>
+                      <p className="text-body-md text-[#B3B3B3] mt-1 truncate">
+                        Song ·{' '}
+                        <span className="text-white font-semibold">
+                          {topSong.artist}
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPlayToggle(topSong, searchSongs);
+                        }}
+                        aria-label={`Play ${topSong.title}`}
+                        className="absolute bottom-5 right-5 w-11 h-11 rounded-full bg-[#1ED760] text-[#000000] flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+                      >
+                        {currentSong?.id === topSong.id && isLoadingAudio ? (
+                          <Loader2 className="w-5 h-5 animate-spin text-[#000000]" />
+                        ) : currentSong?.id === topSong.id && isPlaying ? (
+                          <Pause className="w-5 h-5 fill-[#000000]" />
+                        ) : (
+                          <Play className="w-5 h-5 fill-[#000000] ml-0.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h2 className="text-headline-lg font-spotify-title text-white mb-3">
+                      Songs
+                    </h2>
+                    <div className="space-y-0.5">
+                      {searchSongs.slice(0, 5).map((song, idx) => (
+                        <TrackRow
+                          key={song.id}
+                          song={song}
+                          index={idx}
+                          isCurrent={currentSong?.id === song.id}
+                          isPlaying={isPlaying}
+                          isLoadingAudio={isLoadingAudio}
+                          isLiked={likedIds.includes(song.id)}
+                          playlists={playlists}
+                          onPlayToggle={(s) => onPlayToggle(s, searchSongs)}
+                          onToggleLike={onToggleLike}
+                          onSelectArtist={(id) =>
+                            onNavigate({ type: 'artist', id })
+                          }
+                          onAddToQueue={onAddToQueue}
+                          onPlayNext={onPlayNext}
+                          onAddSongToPlaylistMenu={onAddToPlaylist}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {searchSongs.length > 0 && (
+                <section>
+                  <h2 className="text-headline-lg font-spotify-title text-white mb-4">
+                    All matching tracks
+                  </h2>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                    {searchSongs.map((song) => (
+                      <SongCard
                         key={song.id}
                         song={song}
-                        index={idx}
                         isCurrent={currentSong?.id === song.id}
                         isPlaying={isPlaying}
                         isLoadingAudio={isLoadingAudio}
                         isLiked={likedIds.includes(song.id)}
+                        playlists={playlists}
                         onPlayToggle={(s) => onPlayToggle(s, searchSongs)}
                         onToggleLike={onToggleLike}
                         onSelectArtist={(id) =>
                           onNavigate({ type: 'artist', id })
                         }
+                        onAddToPlaylist={onAddToPlaylist}
+                        onAddToQueue={onAddToQueue}
+                        onPlayNext={onPlayNext}
                       />
                     ))}
                   </div>
-                </div>
-              </section>
-            )}
+                </section>
+              )}
+            </>
+          ))}
 
-            {searchSongs.length > 0 && (
-              <section>
-                <h2 className="text-xl font-bold text-white mb-4">
-                  All Matching Tracks
-                </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-                  {searchSongs.map((song) => (
-                    <SongCard
-                      key={song.id}
-                      song={song}
-                      isCurrent={currentSong?.id === song.id}
-                      isPlaying={isPlaying}
-                      isLoadingAudio={isLoadingAudio}
-                      isLiked={likedIds.includes(song.id)}
-                      playlists={playlists}
-                      onPlayToggle={(s) => onPlayToggle(s, searchSongs)}
-                      onToggleLike={onToggleLike}
-                      onSelectArtist={(id) =>
-                        onNavigate({ type: 'artist', id })
-                      }
-                      onAddToPlaylist={onAddToPlaylist}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {searchArtists.length > 0 && (
-              <section>
-                <h2 className="text-xl font-bold text-white mb-4">
-                  Artists
-                </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
-                  {searchArtists.map((artist) => (
-                    <ArtistCard
-                      key={artist.id}
-                      artist={artist}
-                      onSelectArtist={(id) =>
-                        onNavigate({ type: 'artist', id })
-                      }
-                      onPlayArtist={onPlayArtist}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
+        {showArtists && searchArtists.length > 0 && (
+          <section>
+            <h2 className="text-headline-lg font-spotify-title text-white mb-4">
+              Artists
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+              {searchArtists.map((artist) => (
+                <ArtistCard
+                  key={artist.id}
+                  artist={artist}
+                  onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                  onPlayArtist={onPlayArtist}
+                />
+              ))}
+            </div>
+          </section>
         )}
+
+        {showPodcasts && (
+          <section>
+            <h2 className="text-headline-lg font-spotify-title text-white mb-4">
+              Podcasts &amp; shows
+            </h2>
+            {searchPodcasts.length === 0 ? (
+              searchFilter === 'podcasts' ? (
+                <p className="text-body-md text-[#B3B3B3]">
+                  No podcasts found for &ldquo;{normalizedQuery}&rdquo;.
+                </p>
+              ) : null
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                {searchPodcasts.map((show) => (
+                  <ShowCard
+                    key={show.id}
+                    show={show}
+                    onSelectShow={(id) => onNavigate({ type: 'show', id })}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  // SECTION "SHOW ALL" EXPANDED GRID VIEW
+  if (activeView.type === 'section') {
+    const slug = activeView.slug;
+    const title = SECTION_TITLES[slug] || 'Discover';
+    let items = [];
+    let kind = 'songs';
+
+    if (slug === 'trending-songs') items = trendingSongs;
+    else if (slug === 'recently-played') items = recentlyPlayed;
+    else if (slug === 'jump-back-in') items = trendingSongs.slice(2);
+    else if (slug === 'made-for-you') items = [...trendingSongs].reverse();
+    else if (slug === 'popular-artists') {
+      items = popularArtists;
+      kind = 'artists';
+    } else if (slug === 'popular-podcasts') {
+      items = popularPodcasts;
+      kind = 'podcasts';
+    }
+
+    return (
+      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fade-in">
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={onGoBack || (() => onNavigate({ type: 'home' }))}
+            className="btn-tertiary px-0 btn-lift btn-press btn-focus"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+          <div className="flex items-baseline justify-between gap-3">
+            <h1 className="text-headline-display font-spotify-title text-white">
+              {title}
+            </h1>
+            <span className="text-caption text-[#B3B3B3]">
+              {items.length} items
+            </span>
+          </div>
+        </div>
+
+        {homeLoading && items.length === 0 ? (
+          <SongSkeletonGrid count={10} />
+        ) : items.length === 0 ? (
+          <div className="bg-[#1C1C1C] rounded-md p-8 text-center text-[#B3B3B3]">
+            Nothing here yet. Start exploring on Home.
+          </div>
+        ) : kind === 'artists' ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+            {items.map((artist) => (
+              <ArtistCard
+                key={artist.id}
+                artist={artist}
+                onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                onPlayArtist={onPlayArtist}
+              />
+            ))}
+          </div>
+        ) : kind === 'podcasts' ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+            {items.map((show) => (
+              <ShowCard
+                key={show.id}
+                show={show}
+                onSelectShow={(id) => onNavigate({ type: 'show', id })}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+            {items.map((song) => (
+              <SongCard
+                key={song.id}
+                song={song}
+                isCurrent={currentSong?.id === song.id}
+                isPlaying={isPlaying}
+                isLoadingAudio={isLoadingAudio}
+                isLiked={likedIds.includes(song.id)}
+                playlists={playlists}
+                onPlayToggle={(s) => onPlayToggle(s, items)}
+                onToggleLike={onToggleLike}
+                onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                onAddToPlaylist={onAddToPlaylist}
+                onAddToQueue={onAddToQueue}
+                onPlayNext={onPlayNext}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // YOUR EPISODES VIEW (SAVED PODCAST EPISODES)
+  if (activeView.type === 'episodes') {
+    return (
+      <div className="pb-10 animate-fade-in">
+        <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-8 pb-6 flex flex-col sm:flex-row sm:items-end gap-5">
+          <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-md bg-[#242424] border border-[#1ED760]/40 flex items-center justify-center shrink-0">
+            <Bookmark className="w-14 h-14 text-[#1ED760]" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-label-sm font-label text-[#B3B3B3]">Podcasts</span>
+            <h1 className="text-headline-display font-spotify-title text-white mt-1">
+              Your episodes
+            </h1>
+            <p className="text-body-md text-[#B3B3B3] mt-1">
+              {savedEpisodes.length}{' '}
+              {savedEpisodes.length === 1 ? 'episode' : 'episodes'} saved
+            </p>
+          </div>
+        </div>
+
+        <div className="px-4 sm:px-6 lg:px-8 pt-6 space-y-3">
+          {savedEpisodes.length === 0 ? (
+            <div className="bg-[#1C1C1C] rounded-md p-8 text-center space-y-3">
+              <p className="text-headline-md text-white">No saved episodes yet</p>
+              <p className="text-body-md text-[#B3B3B3]">
+                Bookmark podcast episodes to listen later and resume where you left off.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigate({ type: 'section', slug: 'popular-podcasts' })}
+                className="btn-primary mx-auto btn-lift btn-press btn-focus"
+              >
+                Browse podcasts
+              </button>
+            </div>
+          ) : (
+            savedEpisodes.map((ep) => {
+              const isCurrent = currentSong?.id === ep.id;
+              const progress = episodeProgress[ep.id] || 0;
+              return (
+                <article
+                  key={ep.id}
+                  onClick={() => onPlayToggle(ep, savedEpisodes)}
+                  className={`rounded-md p-4 flex items-center gap-4 cursor-pointer transition-colors ${
+                    isCurrent
+                      ? 'bg-[#242424] ring-1 ring-[#1ED760]/40'
+                      : 'bg-[#1C1C1C] hover:bg-[#242424]'
+                  }`}
+                >
+                  <div className="w-14 h-14 rounded-sm overflow-hidden bg-[#121212] shrink-0">
+                    {ep.cover ? (
+                      <img src={ep.cover} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[#B3B3B3]">
+                        <Podcast className="w-5 h-5" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`text-label-md font-label truncate ${
+                        isCurrent ? 'text-[#1ED760]' : 'text-white'
+                      }`}
+                    >
+                      {ep.title}
+                    </p>
+                    <p className="text-body-sm text-[#B3B3B3] truncate">
+                      {ep.showTitle || ep.artist}
+                      {ep.duration > 0 ? ` · ${formatTime(ep.duration)}` : ''}
+                      {progress > 0 ? ` · ${formatTime(progress)} played` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleSaveEpisode?.(ep);
+                    }}
+                    aria-label="Remove saved episode"
+                    className="p-2 rounded-full hover:bg-white/10 text-[#1ED760] cursor-pointer"
+                  >
+                    <BookmarkCheck className="w-4 h-4" />
+                  </button>
+                </article>
+              );
+            })
+          )}
+        </div>
       </div>
     );
   }
 
   // LIKED SONGS VIEW
   if (activeView.type === 'liked') {
-    const likedSongs = likedIds
-      .map((id) => trackMap[id])
-      .filter(Boolean);
+    const likedSongs = likedIds.map((id) => trackMap[id]).filter(Boolean);
 
     return (
-      <div className="pb-8">
-        <div className="bg-gradient-to-b from-[#450af5]/60 via-[#2a156e]/40 to-[#121212] px-4 sm:px-6 pt-8 pb-6 flex flex-col sm:flex-row sm:items-end gap-5">
-          <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-xl bg-gradient-to-br from-[#450af5] to-[#c4efd9] flex items-center justify-center shadow-2xl shrink-0">
-            <Heart className="w-16 h-16 text-white fill-white" />
+      <div className="pb-10 animate-fade-in">
+        <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-8 pb-6 flex flex-col sm:flex-row sm:items-end gap-5">
+          <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-md bg-[#242424] border border-[#1ED760]/40 flex items-center justify-center shrink-0">
+            <Heart className="w-16 h-16 text-[#1ED760] fill-[#1ED760]" />
           </div>
           <div className="min-w-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-white/80">
-              Playlist
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white mt-1">
+            <span className="text-label-sm font-label text-[#B3B3B3]">Playlist</span>
+            <h1 className="text-headline-display font-spotify-title text-white mt-1">
               Liked Songs
             </h1>
-            <p className="text-sm text-[#B3B3B3] mt-2">
+            <p className="text-body-md text-[#B3B3B3] mt-2">
               {likedSongs.length} {likedSongs.length === 1 ? 'song' : 'songs'}
             </p>
           </div>
         </div>
 
-        <div className="px-4 sm:px-6 space-y-4">
+        <div className="px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
           {likedSongs.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onPlayQueue(likedSongs, 0)}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1DB954] hover:bg-[#1ED760] text-black font-bold text-sm shadow-lg hover:scale-105 transition-transform cursor-pointer"
-            >
-              <Play className="w-4 h-4 fill-black" />
-              <span>Play Liked Songs</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onPlayQueue(likedSongs, 0)}
+                aria-label="Play Liked Songs"
+                className="btn-primary btn-lift btn-press btn-focus"
+              >
+                <Play className="w-4 h-4 fill-[#000000]" />
+                <span>Play all</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const shuffled = [...likedSongs].sort(() => Math.random() - 0.5);
+                  onPlayQueue(shuffled, 0);
+                }}
+                aria-label="Shuffle Liked Songs"
+                className="btn-secondary btn-lift btn-press btn-focus"
+              >
+                <Shuffle className="w-4 h-4 text-[#1ED760]" />
+                <span>Shuffle</span>
+              </button>
+            </div>
           )}
 
           {likedSongs.length === 0 ? (
-            <div className="bg-[#181818] border border-white/5 rounded-2xl p-8 text-center">
-              <p className="text-base font-semibold text-white">
+            <div className="bg-[#1C1C1C] rounded-md p-8 text-center">
+              <p className="text-headline-md text-white">
                 Songs you like will appear here
               </p>
-              <p className="text-sm text-[#B3B3B3] mt-1 mb-4">
-                Search for any song or tap the heart icon on Trending Songs.
+              <p className="text-body-md text-[#B3B3B3] mt-1 mb-5">
+                Search for any song or tap the heart icon on Trending songs.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate({ type: 'home' })}
-                className="px-5 py-2 rounded-full bg-white text-black text-sm font-bold hover:scale-105 transition-transform cursor-pointer"
+                className="btn-primary mx-auto btn-lift btn-press btn-focus"
               >
-                Explore Trending Songs
+                Find songs
               </button>
             </div>
           ) : (
-            <div className="space-y-1">
+            <div className="space-y-0.5">
+              <TrackTableHeader />
               {likedSongs.map((song, idx) => (
                 <TrackRow
                   key={song.id}
@@ -302,9 +849,13 @@ export default function MainContent({
                   isPlaying={isPlaying}
                   isLoadingAudio={isLoadingAudio}
                   isLiked={true}
+                  playlists={playlists}
                   onPlayToggle={(s) => onPlayToggle(s, likedSongs)}
                   onToggleLike={onToggleLike}
                   onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                  onAddToQueue={onAddToQueue}
+                  onPlayNext={onPlayNext}
+                  onAddSongToPlaylistMenu={onAddToPlaylist}
                 />
               ))}
             </div>
@@ -314,89 +865,201 @@ export default function MainContent({
     );
   }
 
-  // PLAYLIST VIEW
+  // PLAYLIST VIEW (with inline edit, search filter, sort & track reorder)
   if (activeView.type === 'playlist') {
     const playlist = playlists.find((p) => p.id === activeView.id);
     if (!playlist) {
       return (
-        <div className="p-6">
-          <p className="text-[#B3B3B3]">Playlist not found.</p>
+        <div className="p-6 space-y-3">
+          <p className="text-body-md text-[#B3B3B3]">Playlist not found.</p>
+          <button
+            type="button"
+            onClick={() => onNavigate({ type: 'library' })}
+            className="btn-secondary h-[40px] px-5 btn-lift btn-press btn-focus"
+          >
+            Back to library
+          </button>
         </div>
       );
     }
 
-    const playlistSongs = playlist.songIds
-      .map((id) => trackMap[id])
-      .filter(Boolean);
+    const baseSongs = playlist.songIds.map((id) => trackMap[id]).filter(Boolean);
+    const totalDuration = baseSongs.reduce((acc, s) => acc + (s.duration || 0), 0);
+    const filteredSongs = playlistFilter.trim()
+      ? baseSongs.filter((s) => {
+          const needle = playlistFilter.trim().toLowerCase();
+          return (
+            s.title?.toLowerCase().includes(needle) ||
+            s.artist?.toLowerCase().includes(needle) ||
+            s.album?.toLowerCase().includes(needle)
+          );
+        })
+      : baseSongs;
+
+    const displayedSongs = [...filteredSongs].sort((a, b) => {
+      if (playlistSort === 'title') return (a.title || '').localeCompare(b.title || '');
+      if (playlistSort === 'artist') return (a.artist || '').localeCompare(b.artist || '');
+      if (playlistSort === 'duration') return (b.duration || 0) - (a.duration || 0);
+      return 0;
+    });
+
+    const isEditing = editingPlaylistId === playlist.id;
+    const canReorder = playlistSort === 'custom' && !playlistFilter.trim();
     const recommended = trendingSongs.filter(
       (s) => !playlist.songIds.includes(s.id)
     );
 
     return (
-      <div className="pb-8">
-        <div
-          className="px-4 sm:px-6 pt-8 pb-6 flex flex-col sm:flex-row sm:items-end gap-5"
-          style={{
-            background: `linear-gradient(to bottom, ${playlist.accent || '#1DB954'}44, #121212)`,
-          }}
-        >
-          <div
-            className="w-36 h-36 sm:w-44 sm:h-44 rounded-xl flex items-center justify-center shadow-2xl shrink-0 border border-white/10"
-            style={{
-              background: `linear-gradient(135deg, ${playlist.accent || '#1DB954'}55, #181818)`,
-            }}
-          >
+      <div className="pb-10 animate-fade-in">
+        <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-8 pb-6 flex flex-col sm:flex-row sm:items-end gap-5">
+          <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-md bg-[#242424] border border-[#7C7C7C]/30 flex items-center justify-center shrink-0">
             <ListMusic
               className="w-16 h-16"
-              style={{ color: playlist.accent || '#1DB954' }}
+              style={{ color: playlist.accent || '#1ED760' }}
             />
           </div>
-          <div className="min-w-0 flex-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-white/80">
-              Created Playlist
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white mt-1 truncate">
-              {playlist.name}
-            </h1>
-            <p className="text-sm text-[#B3B3B3] mt-2">
-              {playlist.description} · {playlistSongs.length}{' '}
-              {playlistSongs.length === 1 ? 'song' : 'songs'}
-            </p>
+
+          <div className="min-w-0 flex-1 space-y-2">
+            <span className="text-label-sm font-label text-[#B3B3B3]">Playlist</span>
+            {isEditing ? (
+              <form
+                className="space-y-2.5 max-w-md"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (editName.trim()) {
+                    onUpdatePlaylist?.(playlist.id, {
+                      name: editName.trim(),
+                      description: editDesc.trim(),
+                    });
+                  }
+                  setEditingPlaylistId(null);
+                }}
+              >
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  maxLength={48}
+                  aria-label="Playlist name"
+                  className="input h-[40px] rounded-md"
+                />
+                <input
+                  type="text"
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  maxLength={90}
+                  placeholder="Add description"
+                  aria-label="Playlist description"
+                  className="input h-[40px] rounded-md"
+                />
+                <div className="flex items-center gap-2">
+                  <button type="submit" className="btn-primary h-[36px] px-4">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Save</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPlaylistId(null)}
+                    className="btn-tertiary h-[36px] px-3"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Cancel</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <h1 className="text-headline-display font-spotify-title text-white truncate">
+                  {playlist.name}
+                </h1>
+                <p className="text-body-md text-[#B3B3B3]">
+                  {playlist.description} · {baseSongs.length}{' '}
+                  {baseSongs.length === 1 ? 'song' : 'songs'}
+                  {totalDuration > 0 ? ` · ${formatTime(totalDuration)}` : ''}
+                </p>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="px-4 sm:px-6 space-y-6">
-          <div className="flex flex-wrap items-center gap-3">
-            {playlistSongs.length > 0 && (
+        <div className="px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {baseSongs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onPlayQueue(displayedSongs, 0)}
+                  className="btn-primary btn-lift btn-press btn-focus"
+                >
+                  <Play className="w-4 h-4 fill-[#000000]" />
+                  <span>Play playlist</span>
+                </button>
+              )}
+              {onUpdatePlaylist && !isEditing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditName(playlist.name);
+                    setEditDesc(playlist.description || '');
+                    setEditingPlaylistId(playlist.id);
+                  }}
+                  className="btn-secondary h-[40px] px-5 btn-lift btn-press btn-focus"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onPlayQueue(playlistSongs, 0)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1DB954] hover:bg-[#1ED760] text-black font-bold text-sm shadow-lg hover:scale-105 transition-transform cursor-pointer"
+                onClick={() => {
+                  onDeletePlaylist(playlist.id);
+                  onNavigate({ type: 'library' });
+                }}
+                className="btn-secondary h-[40px] px-5 border-[#7C7C7C]/50 hover:border-[#FF4D4D] hover:text-[#FF4D4D] btn-lift btn-press btn-focus"
               >
-                <Play className="w-4 h-4 fill-black" />
-                <span>Play Playlist</span>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
               </button>
+            </div>
+
+            {baseSongs.length > 0 && (
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <SearchIcon className="w-3.5 h-3.5 text-[#B3B3B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={playlistFilter}
+                    onChange={(e) => setPlaylistFilter(e.target.value)}
+                    placeholder="Find in playlist"
+                    aria-label="Filter tracks in playlist"
+                    className="bg-[#242424] text-white placeholder-[#B3B3B3] text-xs rounded-full pl-8 pr-3 h-9 outline-none focus:ring-1 focus:ring-[#1ED760] w-40 sm:w-48"
+                  />
+                </div>
+                <select
+                  value={playlistSort}
+                  onChange={(e) => setPlaylistSort(e.target.value)}
+                  aria-label="Sort playlist tracks"
+                  className="bg-[#242424] text-white text-xs font-medium rounded-full px-3.5 h-9 leading-normal outline-none border border-[#7C7C7C]/30 cursor-pointer flex items-center"
+                >
+                  <option value="custom">Custom order</option>
+                  <option value="title">Title</option>
+                  <option value="artist">Artist</option>
+                  <option value="duration">Duration</option>
+                </select>
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                onDeletePlaylist(playlist.id);
-                onNavigate({ type: 'library' });
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1E1E1E] hover:bg-red-500/20 text-xs font-semibold text-[#B3B3B3] hover:text-red-400 border border-white/10 transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete Playlist</span>
-            </button>
           </div>
 
-          {playlistSongs.length === 0 ? (
-            <div className="bg-[#181818] border border-white/5 rounded-xl p-6 text-sm text-[#B3B3B3]">
-              This playlist is empty. Add songs from the recommendations below or search for any track!
+          {displayedSongs.length === 0 ? (
+            <div className="bg-[#1C1C1C] rounded-md p-6 text-body-md text-[#B3B3B3]">
+              {baseSongs.length === 0
+                ? 'This playlist is empty. Add songs from the recommendations below or use Search.'
+                : `No tracks match "${playlistFilter}".`}
             </div>
           ) : (
-            <div className="space-y-1">
-              {playlistSongs.map((song, idx) => (
+            <div className="space-y-0.5">
+              <TrackTableHeader />
+              {displayedSongs.map((song, idx) => (
                 <TrackRow
                   key={song.id}
                   song={song}
@@ -405,9 +1068,23 @@ export default function MainContent({
                   isPlaying={isPlaying}
                   isLoadingAudio={isLoadingAudio}
                   isLiked={likedIds.includes(song.id)}
-                  onPlayToggle={(s) => onPlayToggle(s, playlistSongs)}
+                  playlists={playlists}
+                  onPlayToggle={(s) => onPlayToggle(s, displayedSongs)}
                   onToggleLike={onToggleLike}
                   onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                  onAddToQueue={onAddToQueue}
+                  onPlayNext={onPlayNext}
+                  onAddSongToPlaylistMenu={onAddToPlaylist}
+                  onMoveUp={
+                    canReorder && idx > 0
+                      ? () => onReorderPlaylistTrack?.(playlist.id, idx, idx - 1)
+                      : undefined
+                  }
+                  onMoveDown={
+                    canReorder && idx < displayedSongs.length - 1
+                      ? () => onReorderPlaylistTrack?.(playlist.id, idx, idx + 1)
+                      : undefined
+                  }
                   onRemoveFromPlaylist={(songId) =>
                     onRemoveFromPlaylist(playlist.id, songId)
                   }
@@ -417,11 +1094,11 @@ export default function MainContent({
           )}
 
           {recommended.length > 0 && (
-            <section className="pt-4 border-t border-white/10">
-              <h2 className="text-lg font-bold text-white mb-3">
-                Trending Songs to Add
+            <section className="pt-6 border-t border-[#7C7C7C]/20">
+              <h2 className="text-headline-md text-white mb-3">
+                Recommended songs to add
               </h2>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {recommended.slice(0, 6).map((song, idx) => (
                   <TrackRow
                     key={song.id}
@@ -431,9 +1108,13 @@ export default function MainContent({
                     isPlaying={isPlaying}
                     isLoadingAudio={isLoadingAudio}
                     isLiked={likedIds.includes(song.id)}
+                    playlists={playlists}
                     onPlayToggle={(s) => onPlayToggle(s, recommended)}
                     onToggleLike={onToggleLike}
                     onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                    onAddToQueue={onAddToQueue}
+                    onPlayNext={onPlayNext}
+                    onAddSongToPlaylistMenu={onAddToPlaylist}
                     onAddToPlaylist={(s) => onAddToPlaylist(playlist.id, s)}
                   />
                 ))}
@@ -450,7 +1131,7 @@ export default function MainContent({
     if (artistLoading) {
       return (
         <div className="p-8 flex items-center gap-3 text-[#B3B3B3]">
-          <Loader2 className="w-5 h-5 animate-spin text-[#1DB954]" />
+          <Loader2 className="w-5 h-5 animate-spin text-[#1ED760]" />
           <span>Loading artist tracks...</span>
         </div>
       );
@@ -464,31 +1145,28 @@ export default function MainContent({
           <button
             type="button"
             onClick={() => onNavigate({ type: 'home' })}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B3B3B3] hover:text-white cursor-pointer"
+            className="btn-tertiary px-0 btn-lift btn-press btn-focus"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Home</span>
           </button>
-          <p className="text-sm text-[#B3B3B3]">Artist details unavailable.</p>
+          <p className="text-body-md text-[#B3B3B3]">Artist details unavailable.</p>
         </div>
       );
     }
 
+    const isFollowing = followedArtistIds.includes(artist.id);
+
     return (
-      <div className="pb-8">
-        <div
-          className="px-4 sm:px-6 pt-6 pb-6"
-          style={{
-            background: `linear-gradient(to bottom, ${artist.accent || '#1DB954'}44, #121212)`,
-          }}
-        >
+      <div className="pb-10 animate-fade-in">
+        <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-6 pb-8">
           <button
             type="button"
-            onClick={() => onNavigate({ type: 'home' })}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B3B3B3] hover:text-white mb-5 cursor-pointer"
+            onClick={onGoBack || (() => onNavigate({ type: 'home' }))}
+            className="btn-tertiary px-0 mb-5"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Home</span>
+            <span>Back</span>
           </button>
 
           <div className="flex flex-col sm:flex-row sm:items-end gap-5">
@@ -496,44 +1174,55 @@ export default function MainContent({
               <img
                 src={artist.avatar}
                 alt={artist.name}
-                className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover shadow-2xl ring-2 ring-white/10 shrink-0 bg-[#181818]"
+                referrerPolicy="no-referrer"
+                className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover shrink-0 bg-[#242424]"
               />
             ) : (
-              <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#282828] flex items-center justify-center text-4xl font-bold text-white shrink-0">
+              <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#242424] flex items-center justify-center text-4xl font-bold text-white shrink-0">
                 {artist.name[0]}
               </div>
             )}
-            <div>
+            <div className="space-y-1">
               {artist.verified && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-white mb-1">
-                  <BadgeCheck className="w-4 h-4 text-[#1DB954]" />
-                  <span>Verified Artist</span>
+                <div className="inline-flex items-center gap-1.5 text-caption text-white">
+                  <BadgeCheck className="w-4 h-4 text-[#1ED760]" />
+                  <span>Verified artist</span>
                 </div>
               )}
-              <h1 className="text-3xl sm:text-5xl font-extrabold text-white">
+              <h1 className="text-headline-display font-spotify-title text-white">
                 {artist.name}
               </h1>
-              <p className="text-sm text-[#B3B3B3] mt-2">
-                {artist.monthlyListeners}
-              </p>
+              <p className="text-body-md text-[#B3B3B3]">{artist.monthlyListeners}</p>
             </div>
           </div>
         </div>
 
-        <div className="px-4 sm:px-6 space-y-5">
-          {artistSongs.length > 0 && (
+        <div className="px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
+          <div className="flex flex-wrap items-center gap-3">
+            {artistSongs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onPlayQueue(artistSongs, 0)}
+                className="btn-primary btn-lift btn-press btn-focus"
+              >
+                <Play className="w-4 h-4 fill-[#000000]" />
+                <span>Play top tracks</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onPlayQueue(artistSongs, 0)}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1DB954] hover:bg-[#1ED760] text-black font-bold text-sm shadow-lg hover:scale-105 transition-transform cursor-pointer"
+              onClick={() => onToggleFollowArtist?.(artist)}
+              className="btn-secondary h-[48px] px-6 btn-lift btn-press btn-focus"
             >
-              <Play className="w-4 h-4 fill-black" />
-              <span>Play Top Tracks</span>
+              <span>{isFollowing ? 'Following' : 'Follow'}</span>
             </button>
-          )}
+          </div>
 
-          <h2 className="text-lg font-bold text-white">Popular Tracks</h2>
-          <div className="space-y-1">
+          <h2 className="text-headline-lg font-spotify-title text-white">
+            Popular tracks
+          </h2>
+          <div className="space-y-0.5">
+            <TrackTableHeader />
             {artistSongs.map((song, idx) => (
               <TrackRow
                 key={song.id}
@@ -543,9 +1232,13 @@ export default function MainContent({
                 isPlaying={isPlaying}
                 isLoadingAudio={isLoadingAudio}
                 isLiked={likedIds.includes(song.id)}
+                playlists={playlists}
                 onPlayToggle={(s) => onPlayToggle(s, artistSongs)}
                 onToggleLike={onToggleLike}
                 onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                onAddToQueue={onAddToQueue}
+                onPlayNext={onPlayNext}
+                onAddSongToPlaylistMenu={onAddToPlaylist}
               />
             ))}
           </div>
@@ -557,16 +1250,14 @@ export default function MainContent({
   // LIBRARY VIEW
   if (activeView.type === 'library') {
     return (
-      <div className="px-4 sm:px-6 py-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-white">Your Library</h1>
-          <button
-            type="button"
-            onClick={onCreatePlaylist}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1DB954] hover:bg-[#1ED760] text-black text-xs font-bold cursor-pointer"
-          >
+      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fade-in">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-headline-display font-spotify-title text-white">
+            Your library
+          </h1>
+          <button type="button" onClick={onCreatePlaylist} className="btn-primary h-[40px] px-5 btn-lift btn-press btn-focus">
             <Plus className="w-4 h-4" />
-            <span>Create Playlist</span>
+            <span>Create playlist</span>
           </button>
         </div>
 
@@ -574,15 +1265,32 @@ export default function MainContent({
           <button
             type="button"
             onClick={() => onNavigate({ type: 'liked' })}
-            className="text-left rounded-xl p-5 bg-gradient-to-br from-[#450af5] to-[#1f7a5c] hover:brightness-110 transition-all shadow-xl cursor-pointer flex flex-col justify-between min-h-[160px]"
+            className="text-left rounded-md p-5 bg-[#242424] border border-[#1ED760]/40 hover:bg-[#242424]/85 transition-colors cursor-pointer flex flex-col justify-between min-h-[156px] btn-lift btn-press btn-focus"
           >
-            <div className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center">
-              <Heart className="w-5 h-5 text-white fill-white" />
+            <div className="w-11 h-11 rounded-full bg-[#1ED760]/15 flex items-center justify-center">
+              <Heart className="w-5 h-5 text-[#1ED760] fill-[#1ED760]" />
             </div>
             <div>
-              <h2 className="text-xl font-extrabold text-white">Liked Songs</h2>
-              <p className="text-xs text-white/80 mt-0.5">
+              <h2 className="text-headline-md text-white">Liked Songs</h2>
+              <p className="text-caption text-[#B3B3B3] mt-0.5">
                 {likedIds.length} {likedIds.length === 1 ? 'song' : 'songs'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate({ type: 'episodes' })}
+            className="text-left rounded-md p-5 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer flex flex-col justify-between min-h-[156px] btn-lift btn-press btn-focus"
+          >
+            <div className="w-11 h-11 rounded-full bg-[#242424] flex items-center justify-center">
+              <Bookmark className="w-5 h-5 text-[#1ED760]" />
+            </div>
+            <div>
+              <h2 className="text-headline-md text-white">Your Episodes</h2>
+              <p className="text-caption text-[#B3B3B3] mt-0.5">
+                {savedEpisodes.length}{' '}
+                {savedEpisodes.length === 1 ? 'episode' : 'episodes'}
               </p>
             </div>
           </button>
@@ -592,22 +1300,17 @@ export default function MainContent({
               key={pl.id}
               type="button"
               onClick={() => onNavigate({ type: 'playlist', id: pl.id })}
-              className="text-left rounded-xl p-5 bg-[#181818] hover:bg-[#242424] border border-white/5 transition-all cursor-pointer flex flex-col justify-between min-h-[160px]"
+              className="text-left rounded-md p-5 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer flex flex-col justify-between min-h-[156px] btn-lift btn-press btn-focus"
             >
-              <div
-                className="w-11 h-11 rounded-lg flex items-center justify-center border border-white/10"
-                style={{ backgroundColor: `${pl.accent || '#1DB954'}22` }}
-              >
+              <div className="w-11 h-11 rounded-md flex items-center justify-center bg-[#242424]">
                 <ListMusic
                   className="w-5 h-5"
-                  style={{ color: pl.accent || '#1DB954' }}
+                  style={{ color: pl.accent || '#1ED760' }}
                 />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white truncate">
-                  {pl.name}
-                </h2>
-                <p className="text-xs text-[#B3B3B3] truncate mt-0.5">
+                <h2 className="text-headline-md text-white truncate">{pl.name}</h2>
+                <p className="text-caption text-[#B3B3B3] truncate mt-0.5">
                   {pl.songIds.length}{' '}
                   {pl.songIds.length === 1 ? 'song' : 'songs'}
                 </p>
@@ -619,45 +1322,70 @@ export default function MainContent({
     );
   }
 
-  // SEARCH VIEW (when query is empty)
+  // SEARCH BROWSE VIEW (empty query)
   if (activeView.type === 'search') {
-    const browseQueries = [
-      { label: 'Pop Hits', color: '#1DB954' },
-      { label: 'Lo-Fi Beats', color: '#0284c7' },
-      { label: 'Synthwave', color: '#db2777' },
-      { label: 'Hip Hop', color: '#7c3aed' },
-      { label: 'Electronic', color: '#ea580c' },
-      { label: 'Indie Rock', color: '#0d9488' },
-      { label: 'Jazz Chill', color: '#ca8a04' },
-      { label: 'Bollywood Hits', color: '#dc2626' },
+    const browseCategories = [
+      { label: 'Pop Hits', query: 'Pop Hits', tag: 'Music' },
+      { label: 'Lo-Fi Beats', query: 'Lo-Fi Beats', tag: 'Focus' },
+      { label: 'Hip Hop', query: 'Hip Hop', tag: 'Music' },
+      { label: 'Electronic', query: 'Electronic', tag: 'Energy' },
+      { label: 'Indie Rock', query: 'Indie Rock', tag: 'Music' },
+      { label: 'Jazz Chill', query: 'Jazz Chill', tag: 'Mood' },
+      { label: 'Bollywood Hits', query: 'Bollywood Hits', tag: 'Regional' },
+      { label: 'Podcasts', query: 'technology podcast', tag: 'Shows' },
     ];
     return (
-      <div className="px-4 sm:px-6 py-6 space-y-8">
+      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8 animate-fade-in">
         <div>
-          <h1 className="text-2xl font-bold text-white mb-4">
-            Search YouTube Music
+          <h1 className="text-headline-display font-spotify-title text-white mb-4">
+            Browse all
           </h1>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {browseQueries.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => onSelectGenreSearch(item.label)}
-                className="relative overflow-hidden rounded-xl p-4 h-28 text-left font-extrabold text-lg text-white shadow-lg hover:scale-[1.02] transition-transform cursor-pointer"
-                style={{ backgroundColor: item.color }}
-              >
-                <span>{item.label}</span>
-                <Sparkles className="w-12 h-12 text-black/20 absolute -bottom-2 -right-2 rotate-12" />
-              </button>
-            ))}
+            {browseCategories.map((item, idx) => {
+              const previewSong = trendingSongs[idx];
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => onSelectGenreSearch(item.query)}
+                  className="group relative overflow-hidden rounded-md p-4 h-32 text-left bg-[#1C1C1C] hover:bg-[#242424] border border-[#7C7C7C]/20 transition-colors cursor-pointer flex flex-col justify-between btn-lift btn-press btn-focus"
+                >
+                  <div className="relative z-10 space-y-1 max-w-[70%]">
+                    <span className="font-spotify-title text-headline-md text-white block">
+                      {item.label}
+                    </span>
+                    <span className="chip text-[#B3B3B3]">{item.tag}</span>
+                  </div>
+                  {previewSong?.cover ? (
+                    <img
+                      src={previewSong.cover}
+                      alt=""
+                      aria-hidden="true"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-md object-cover absolute -bottom-2 -right-2 rotate-[12deg] group-hover:rotate-[6deg] transition-transform duration-300"
+                    />
+                  ) : (
+                    <Disc3 className="w-16 h-16 text-[#7C7C7C]/30 absolute -bottom-3 -right-3" />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {trendingSongs.length > 0 && (
           <section>
-            <h2 className="text-xl font-bold text-white mb-4">
-              Trending Right Now
-            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-headline-lg font-spotify-title text-white">
+                Trending songs
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate({ type: 'section', slug: 'trending-songs' })}
+                className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
+              >
+                Show all
+              </button>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
               {trendingSongs.slice(0, 5).map((song) => (
                 <SongCard
@@ -672,6 +1400,8 @@ export default function MainContent({
                   onToggleLike={onToggleLike}
                   onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
                   onAddToPlaylist={onAddToPlaylist}
+                  onAddToQueue={onAddToQueue}
+                  onPlayNext={onPlayNext}
                 />
               ))}
             </div>
@@ -681,151 +1411,401 @@ export default function MainContent({
     );
   }
 
-  // HOME VIEW (Default — Real Trending Songs & Popular Artists)
+  // HOME VIEW (Default — Chips + Tonal Quick-Pick + Horizontal Carousels with "Show all")
+  const featuredSong = trendingSongs[0] || null;
+  const isFeaturedCurrent = featuredSong && currentSong?.id === featuredSong.id;
+  const isFeaturedLiked = featuredSong ? likedIds.includes(featuredSong.id) : false;
+
+  const showHomeMusic = homeFilter === 'all' || homeFilter === 'music';
+  const showHomePodcasts = homeFilter === 'all' || homeFilter === 'podcasts';
+  const showHomeArtists = homeFilter === 'all' || homeFilter === 'music';
+
+  const homeFilterTabs = [
+    { id: 'all', label: 'All' },
+    { id: 'music', label: 'Music' },
+    { id: 'podcasts', label: 'Podcasts' },
+  ];
+
   return (
-    <div className="bg-gradient-to-b from-[#1DB954]/15 via-[#121212] to-[#121212] px-4 sm:px-6 py-5 space-y-8">
-      {/* Greeting & Quick Access */}
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            {getGreeting()}
-          </h1>
-          <span className="text-xs font-medium text-[#1DB954] bg-[#1DB954]/10 border border-[#1DB954]/25 px-3 py-1 rounded-full">
-            Live Audio-Only Stream · Ad-Free
+    <div className="hero-mesh px-4 sm:px-6 lg:px-8 py-6 space-y-[48px] animate-fade-in">
+      {/* Greeting, Category Chips, Featured Spotlight & Quick-Pick */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-headline-display font-spotify-title text-white">
+              {getGreeting()}
+            </h1>
+            <p className="text-body-sm text-[#B3B3B3] mt-0.5">
+              Fast access to music and podcasts.
+            </p>
+          </div>
+          <span className="chip text-[#1ED760] font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1ED760]" />
+            Live audio
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <button
-            type="button"
-            onClick={() => onNavigate({ type: 'liked' })}
-            className="group flex items-center gap-3 bg-[#242424]/80 hover:bg-[#2E2E2E] rounded-lg overflow-hidden pr-3 transition-colors cursor-pointer text-left"
-          >
-            <div className="w-14 h-14 bg-gradient-to-br from-[#450af5] to-[#c4efd9] flex items-center justify-center shrink-0">
-              <Heart className="w-6 h-6 text-white fill-white" />
-            </div>
-            <span className="font-bold text-sm text-white truncate flex-1">
-              Liked Songs
-            </span>
-          </button>
-
-          {playlists.slice(0, 3).map((pl) => (
-            <button
-              key={pl.id}
-              type="button"
-              onClick={() => onNavigate({ type: 'playlist', id: pl.id })}
-              className="group flex items-center gap-3 bg-[#242424]/80 hover:bg-[#2E2E2E] rounded-lg overflow-hidden pr-3 transition-colors cursor-pointer text-left"
-            >
-              <div
-                className="w-14 h-14 flex items-center justify-center shrink-0"
-                style={{ backgroundColor: `${pl.accent || '#1DB954'}33` }}
+        {/* Filter Chips */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+          {homeFilterTabs.map((tab) => {
+            const active = homeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setHomeFilter(tab.id)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                  active
+                    ? 'bg-white text-[#000000]'
+                    : 'bg-[#242424] text-white hover:bg-[#242424]/80'
+                }`}
               >
-                <ListMusic
-                  className="w-6 h-6"
-                  style={{ color: pl.accent || '#1DB954' }}
-                />
-              </div>
-              <span className="font-bold text-sm text-white truncate flex-1">
-                {pl.name}
-              </span>
-            </button>
-          ))}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
+
+        {/* Featured #1 Trending Spotlight (flat tonal elevation per DESIGN.md) */}
+        {showHomeMusic && featuredSong && (
+          <div
+            onClick={() => onPlayToggle(featuredSong, trendingSongs)}
+            className="group rounded-md bg-[#1C1C1C] hover:bg-[#242424] border border-[#7C7C7C]/20 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-5 transition-colors cursor-pointer"
+          >
+            <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-md overflow-hidden shrink-0 bg-[#121212]">
+              <img
+                src={featuredSong.cover}
+                alt={featuredSong.title}
+                onError={(e) => {
+                  if (!e.currentTarget.dataset.fallback) {
+                    e.currentTarget.dataset.fallback = '1';
+                    e.currentTarget.src = `https://i.ytimg.com/vi/${featuredSong.id}/hqdefault.jpg`;
+                  }
+                }}
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2">
+              <span className="chip text-[#1ED760] font-semibold">
+                Trending #1
+              </span>
+              <h2 className="text-headline-display font-spotify-title text-white truncate">
+                {featuredSong.title}
+              </h2>
+              <p className="text-body-md text-[#B3B3B3] truncate">
+                {featuredSong.artist}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPlayToggle(featuredSong, trendingSongs);
+                  }}
+                  className="btn-primary btn-lift btn-press btn-focus"
+                >
+                  {isFeaturedCurrent && isLoadingAudio ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#000000]" />
+                  ) : isFeaturedCurrent && isPlaying ? (
+                    <Pause className="w-4 h-4 fill-[#000000]" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-[#000000] ml-0.5" />
+                  )}
+                  <span>{isFeaturedCurrent && isPlaying ? 'Pause' : 'Play'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleLike(featuredSong);
+                  }}
+                  aria-label={
+                    isFeaturedLiked ? 'Unlike featured song' : 'Like featured song'
+                  }
+                  className="btn-secondary btn-lift btn-press btn-focus"
+                >
+                  <Heart
+                    className={`w-4 h-4 ${
+                      isFeaturedLiked ? 'text-[#1ED760] fill-[#1ED760]' : ''
+                    }`}
+                  />
+                  <span>{isFeaturedLiked ? 'Saved' : 'Save'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Quick-Pick Compact Grid */}
+        {showHomeMusic && (
+          <div className="grid grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate({ type: 'liked' })}
+              className="group relative flex items-center gap-3 bg-[#1C1C1C] hover:bg-[#242424] rounded-md overflow-hidden pr-3 transition-colors cursor-pointer text-left btn-lift btn-press btn-focus"
+            >
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#242424] flex items-center justify-center shrink-0">
+                <Heart className="w-5 h-5 text-[#1ED760] fill-[#1ED760]" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-label-md font-label text-white truncate block">
+                  Liked Songs
+                </span>
+                <span className="text-caption text-[#B3B3B3] truncate block">
+                  {likedIds.length} saved
+                </span>
+              </div>
+              <div className="hidden sm:flex w-8 h-8 rounded-full bg-[#1ED760] text-[#000000] items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                <Play className="w-3.5 h-3.5 fill-[#000000] ml-0.5" />
+              </div>
+            </button>
+
+            {playlists.slice(0, 2).map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => onNavigate({ type: 'playlist', id: pl.id })}
+                className="group relative flex items-center gap-3 bg-[#1C1C1C] hover:bg-[#242424] rounded-md overflow-hidden pr-3 transition-colors cursor-pointer text-left btn-lift btn-press btn-focus"
+              >
+                <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#242424] flex items-center justify-center shrink-0">
+                  <ListMusic
+                    className="w-5 h-5"
+                    style={{ color: pl.accent || '#1ED760' }}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-label-md font-label text-white truncate block">
+                    {pl.name}
+                  </span>
+                  <span className="text-caption text-[#B3B3B3] truncate block">
+                    {pl.songIds.length}{' '}
+                    {pl.songIds.length === 1 ? 'song' : 'songs'}
+                  </span>
+                </div>
+                <div className="hidden sm:flex w-8 h-8 rounded-full bg-[#1ED760] text-[#000000] items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                  <Play className="w-3.5 h-3.5 fill-[#000000] ml-0.5" />
+                </div>
+              </button>
+            ))}
+
+            {trendingSongs
+              .slice(0, Math.max(0, 5 - playlists.slice(0, 2).length))
+              .map((song) => (
+                <button
+                  key={`qp-${song.id}`}
+                  type="button"
+                  onClick={() => onPlayToggle(song, trendingSongs)}
+                  className="group relative flex items-center gap-3 bg-[#1C1C1C] hover:bg-[#242424] rounded-md overflow-hidden pr-3 transition-colors cursor-pointer text-left btn-lift btn-press btn-focus"
+                >
+                  <img
+                    src={song.cover}
+                    alt={song.title}
+                    onError={(e) => {
+                      if (!e.currentTarget.dataset.fallback) {
+                        e.currentTarget.dataset.fallback = '1';
+                        e.currentTarget.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
+                      }
+                    }}
+                    className="w-12 h-12 sm:w-14 sm:h-14 object-cover shrink-0 bg-[#121212]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className="text-label-md font-label text-white truncate block">
+                      {song.title}
+                    </span>
+                    <span className="text-caption text-[#B3B3B3] truncate block">
+                      {song.artist}
+                    </span>
+                  </div>
+                  <div className="hidden sm:flex w-8 h-8 rounded-full bg-[#1ED760] text-[#000000] items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                    <Play className="w-3.5 h-3.5 fill-[#000000] ml-0.5" />
+                  </div>
+                </button>
+              ))}
+          </div>
+        )}
       </section>
 
-      {/* Live Trending Songs Grid */}
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-xl sm:text-2xl font-bold text-white">
-            Trending Songs
-          </h2>
-          {homeError && (
-            <button
-              type="button"
-              onClick={onRetryHome}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1DB954] hover:underline cursor-pointer"
+      {/* Recently Played Shelf */}
+      {showHomeMusic && recentlyPlayed.length > 0 && (
+        <HorizontalShelf
+          title="Recently played"
+          badge={recentlyPlayed.length}
+          onShowAll={() => onNavigate({ type: 'section', slug: 'recently-played' })}
+        >
+          {recentlyPlayed.map((song) => (
+            <div
+              key={`recent-${song.id}`}
+              className="w-[172px] sm:w-[192px] shrink-0 snap-start"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry loading</span>
-            </button>
-          )}
-        </div>
-
-        {homeLoading && trendingSongs.length === 0 ? (
-          <SongSkeletonGrid count={10} />
-        ) : homeError && trendingSongs.length === 0 ? (
-          <div className="bg-[#181818] border border-white/10 rounded-xl p-6 text-center space-y-3">
-            <p className="text-sm text-[#B3B3B3]">
-              Could not load trending music ({homeError}).
-            </p>
-            <button
-              type="button"
-              onClick={onRetryHome}
-              className="px-4 py-2 rounded-full bg-[#1DB954] text-black text-xs font-bold cursor-pointer"
-            >
-              Try Again
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-            {trendingSongs.map((song) => (
               <SongCard
-                key={song.id}
                 song={song}
                 isCurrent={currentSong?.id === song.id}
                 isPlaying={isPlaying}
                 isLoadingAudio={isLoadingAudio}
                 isLiked={likedIds.includes(song.id)}
                 playlists={playlists}
-                onPlayToggle={(s) => onPlayToggle(s, trendingSongs)}
+                onPlayToggle={(s) => onPlayToggle(s, recentlyPlayed)}
                 onToggleLike={onToggleLike}
                 onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
                 onAddToPlaylist={onAddToPlaylist}
+                onAddToQueue={onAddToQueue}
+                onPlayNext={onPlayNext}
               />
-            ))}
-          </div>
-        )}
-      </section>
+            </div>
+          ))}
+        </HorizontalShelf>
+      )}
 
-      {/* Popular Artists Section */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl sm:text-2xl font-bold text-white">
-            Popular Artists
-          </h2>
-          {popularArtists.length > 0 && (
-            <span className="text-xs font-semibold text-[#B3B3B3]">
-              {popularArtists.length} featured artists
-            </span>
+      {/* Trending Songs Shelf / Grid */}
+      {showHomeMusic && (
+        <section>
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 className="text-headline-display font-spotify-title text-white">
+              Trending songs
+            </h2>
+            <div className="flex items-center gap-2">
+              {homeError && (
+                <button
+                  type="button"
+                  onClick={onRetryHome}
+                  className="btn-tertiary h-8 px-3 text-xs text-[#1ED760]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Retry</span>
+                </button>
+              )}
+              {trendingSongs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate({ type: 'section', slug: 'trending-songs' })
+                  }
+                  className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
+                >
+                  Show all
+                </button>
+              )}
+            </div>
+          </div>
+
+          {homeLoading && trendingSongs.length === 0 ? (
+            <SongSkeletonGrid count={10} />
+          ) : homeError && trendingSongs.length === 0 ? (
+            <ErrorCard
+              message={`Could not load trending music (${homeError}).`}
+              onRetry={onRetryHome}
+            />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+              {trendingSongs.slice(0, 10).map((song) => (
+                <SongCard
+                  key={song.id}
+                  song={song}
+                  isCurrent={currentSong?.id === song.id}
+                  isPlaying={isPlaying}
+                  isLoadingAudio={isLoadingAudio}
+                  isLiked={likedIds.includes(song.id)}
+                  playlists={playlists}
+                  onPlayToggle={(s) => onPlayToggle(s, trendingSongs)}
+                  onToggleLike={onToggleLike}
+                  onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                  onAddToPlaylist={onAddToPlaylist}
+                  onAddToQueue={onAddToQueue}
+                  onPlayNext={onPlayNext}
+                />
+              ))}
+            </div>
           )}
-        </div>
+        </section>
+      )}
 
-        {homeLoading && popularArtists.length === 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-xl p-4 bg-[#181818] border border-white/5 animate-pulse"
+      {/* Popular Artists */}
+      {showHomeArtists && (
+        <section>
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 className="text-headline-display font-spotify-title text-white">
+              Popular artists
+            </h2>
+            {popularArtists.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate({ type: 'section', slug: 'popular-artists' })
+                }
+                className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
               >
-                <div className="aspect-square w-full rounded-full bg-[#282828] mb-3" />
-                <div className="h-3.5 bg-[#282828] rounded w-3/4 mb-1.5" />
-                <div className="h-3 bg-[#282828] rounded w-1/2" />
-              </div>
-            ))}
+                Show all
+              </button>
+            )}
           </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
-            {popularArtists.map((artist) => (
-              <ArtistCard
-                key={artist.id}
-                artist={artist}
-                onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
-                onPlayArtist={onPlayArtist}
-              />
-            ))}
+
+          {homeLoading && popularArtists.length === 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="rounded-md p-4 bg-[#1C1C1C]">
+                  <div className="aspect-square w-full rounded-full skeleton-shimmer mb-3" />
+                  <div className="h-3.5 skeleton-shimmer rounded-sm w-3/4 mb-1.5" />
+                  <div className="h-3 skeleton-shimmer rounded-sm w-1/2" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+              {popularArtists.slice(0, 6).map((artist) => (
+                <ArtistCard
+                  key={artist.id}
+                  artist={artist}
+                  onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                  onPlayArtist={onPlayArtist}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Popular Podcasts */}
+      {showHomePodcasts && (popularPodcasts.length > 0 || homeLoading) && (
+        <section className="pb-2">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 className="text-headline-display font-spotify-title text-white">
+              Popular podcasts
+            </h2>
+            {popularPodcasts.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate({ type: 'section', slug: 'popular-podcasts' })
+                }
+                className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
+              >
+                Show all
+              </button>
+            )}
           </div>
-        )}
-      </section>
+
+          {homeLoading && popularPodcasts.length === 0 ? (
+            <SongSkeletonGrid count={5} />
+          ) : (
+            <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
+              {popularPodcasts.map((show) => (
+                <div
+                  key={show.id}
+                  className="w-[172px] sm:w-[192px] shrink-0 snap-start"
+                >
+                  <ShowCard
+                    show={show}
+                    onSelectShow={(id) => onNavigate({ type: 'show', id })}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

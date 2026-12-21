@@ -1,3 +1,8 @@
+import {
+  getPopularPodcasts,
+  getPodcastDetails,
+  searchPodcasts,
+} from './podcastApi.js';
 import { Innertube, UniversalCache, Platform } from 'youtubei.js';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -555,10 +560,38 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+// Simple in-memory sliding-window rate limiter (180 req/min per IP)
+const rateBuckets = new Map();
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT = 180;
+
+function checkRateLimit(req) {
+  const ip =
+    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+    req.socket?.remoteAddress ||
+    'unknown';
+  const now = Date.now();
+  const entry = rateBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  entry.count += 1;
+  if (entry.count > RATE_LIMIT) return false;
+  return true;
+}
+
 export function createMusicApiMiddleware() {
   return async function musicApiMiddleware(req, res, next) {
     if (!req.url?.startsWith('/api/')) {
       return next();
+    }
+
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+    if (!checkRateLimit(req)) {
+      return sendJson(res, 429, { error: 'Too many requests. Please slow down.' });
     }
 
     const reqUrl = new URL(req.url, 'http://localhost');
@@ -566,14 +599,45 @@ export function createMusicApiMiddleware() {
 
     try {
       if (pathname === '/api/home') {
-        const data = await getHomeData();
+        const [homeRes, podRes] = await Promise.allSettled([
+          getHomeData(),
+          getPopularPodcasts(),
+        ]);
+        if (homeRes.status === 'rejected') {
+          throw homeRes.reason;
+        }
+        return sendJson(res, 200, {
+          ...homeRes.value,
+          popularPodcasts: podRes.status === 'fulfilled' ? podRes.value : [],
+        });
+      }
+
+      if (pathname === '/api/podcasts') {
+        const q = reqUrl.searchParams.get('q') || '';
+        const podcasts = q ? await searchPodcasts(q) : await getPopularPodcasts();
+        return sendJson(res, 200, { podcasts });
+      }
+
+      if (pathname === '/api/podcast') {
+        const id = reqUrl.searchParams.get('id');
+        if (!id) return sendJson(res, 400, { error: 'Missing podcast id' });
+        const data = await getPodcastDetails(id);
         return sendJson(res, 200, data);
       }
 
       if (pathname === '/api/search') {
         const q = reqUrl.searchParams.get('q') || '';
-        const data = await searchMusic(q);
-        return sendJson(res, 200, data);
+        const [musicRes, podRes] = await Promise.allSettled([
+          searchMusic(q),
+          searchPodcasts(q),
+        ]);
+        if (musicRes.status === 'rejected') {
+          throw musicRes.reason;
+        }
+        return sendJson(res, 200, {
+          ...musicRes.value,
+          podcasts: podRes.status === 'fulfilled' ? podRes.value : [],
+        });
       }
 
       if (pathname === '/api/artist') {

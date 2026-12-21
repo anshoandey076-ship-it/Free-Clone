@@ -1,5 +1,5 @@
 -- =============================================================================
--- VibeStream (Free Spotify Clone) — Supabase Schema with Grants + RLS
+-- Catalyst — Supabase Schema with Grants + RLS
 -- Paste and run this entire script in: Supabase Dashboard -> SQL Editor
 -- =============================================================================
 

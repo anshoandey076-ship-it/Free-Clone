@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 
-const ACCENTS = ['#1DB954', '#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf'];
+const ACCENTS = ['#1ED760', '#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf'];
 
 export default function PlaylistModal({ isOpen, onClose, onCreate }) {
   const [name, setName] = useState('');
@@ -27,12 +27,12 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#242424] border border-white/10 rounded-2xl p-6 shadow-2xl"
+        className="w-full max-w-md bg-[#1C1C1C] border border-[#7C7C7C]/30 rounded-md p-6"
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-white">Create New Playlist</h2>
@@ -40,7 +40,7 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
           >
             <X className="w-5 h-5" />
           </button>
@@ -58,8 +58,8 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
               maxLength={48}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Midnight Synth"
-              className="w-full bg-[#181818] border border-white/10 focus:border-[#1DB954] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#777] outline-none"
+              placeholder="Evening Drive"
+              className="w-full bg-[#121212] border border-[#7C7C7C]/30 focus:border-[#1ED760] rounded-md px-3.5 py-2.5 text-sm text-white placeholder-[#B3B3B3] outline-none"
             />
           </div>
 
@@ -72,8 +72,8 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
               maxLength={90}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Add an optional description"
-              className="w-full bg-[#181818] border border-white/10 focus:border-[#1DB954] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#777] outline-none"
+              placeholder="Short description"
+              className="w-full bg-[#121212] border border-[#7C7C7C]/30 focus:border-[#1ED760] rounded-md px-3.5 py-2.5 text-sm text-white placeholder-[#B3B3B3] outline-none"
             />
           </div>
 
@@ -88,7 +88,7 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
                   type="button"
                   onClick={() => setAccent(color)}
                   aria-label={`Select color ${color}`}
-                  className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
+                  className={`w-7 h-7 rounded-full transition-transform cursor-pointer btn-lift btn-press btn-focus ${
                     accent === color ? 'scale-115 ring-2 ring-white' : 'opacity-75 hover:opacity-100'
                   }`}
                   style={{ backgroundColor: color }}
@@ -101,13 +101,13 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full text-sm font-semibold text-[#B3B3B3] hover:text-white cursor-pointer"
+              className="px-4 py-2 rounded-full text-sm font-semibold text-[#B3B3B3] hover:text-white cursor-pointer btn-lift btn-press btn-focus"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-6 py-2 rounded-full text-sm font-bold bg-[#1DB954] hover:bg-[#1ED760] text-black transition-colors cursor-pointer"
+              className="px-6 py-2 rounded-full text-sm font-bold bg-[#1ED760] hover:bg-[#1ED760] text-black transition-colors cursor-pointer btn-lift btn-press btn-focus"
             >
               Create
             </button>
@@ -117,3 +117,7 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
     </div>
   );
 }
+
+
+
+

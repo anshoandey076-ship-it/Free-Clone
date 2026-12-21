@@ -1,6 +1,6 @@
 {
-  "appId": "com.vibestream.music",
-  "appName": "VibeStream",
+  "appId": "com.catalyst.music",
+  "appName": "Catalyst",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",
