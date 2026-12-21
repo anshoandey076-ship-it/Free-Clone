@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Play, BadgeCheck } from 'lucide-react';
+import { SpotlightCard } from './MotionPrimitives';
 
 export default function ArtistCard({ artist, onSelectArtist, onPlayArtist }) {
   const [imgError, setImgError] = useState(false);
@@ -11,7 +12,8 @@ export default function ArtistCard({ artist, onSelectArtist, onPlayArtist }) {
     .toUpperCase();
 
   return (
-    <div
+    <SpotlightCard
+      tilt
       onClick={() => onSelectArtist(artist.id)}
       className="group rounded-md p-[16px] bg-[#1C1C1C] hover:bg-[#242424] transition-colors duration-200 cursor-pointer"
     >
@@ -52,7 +54,7 @@ export default function ArtistCard({ artist, onSelectArtist, onPlayArtist }) {
         )}
       </div>
       <p className="text-xs text-[#B3B3B3] truncate mt-0.5">{artist.genre || 'Artist'}</p>
-    </div>
+    </SpotlightCard>
   );
 }
 

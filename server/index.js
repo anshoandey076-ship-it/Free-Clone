@@ -48,6 +48,18 @@ app.use(createMusicApiMiddleware());
 // Optional: serve built frontend when SERVE_STATIC=true
 if (process.env.SERVE_STATIC === 'true') {
   const distDir = path.join(rootDir, 'dist');
+  app.use((req, res, next) => {
+    if (req.method !== 'GET') return next();
+    const pathname = req.path;
+    if (pathname === '/' || pathname.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    } else if (/\.[a-f0-9]{8,}\.(js|css|woff2?|png|jpe?g|svg|webp|avif)$/i.test(pathname)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+    next();
+  });
   app.use(express.static(distDir));
   // Express 5 safe SPA catch-all middleware
   app.use((_req, res) => {

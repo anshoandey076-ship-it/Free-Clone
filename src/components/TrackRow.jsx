@@ -1,7 +1,8 @@
 import React from 'react';
-import { Play, Pause, Heart, Trash2, Plus, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Play, Pause, Trash2, Plus, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import SongContextMenu from './SongContextMenu';
+import { LiquidHeartButton } from './MotionPrimitives';
 
 export default function TrackRow({
   song,
@@ -119,21 +120,18 @@ export default function TrackRow({
 
       {/* Actions + Duration */}
       <div className="flex items-center gap-0.5 sm:gap-1.5">
-        <button
-          type="button"
+        <LiquidHeartButton
+          active={isLiked}
           onClick={(e) => {
             e.stopPropagation();
             onToggleLike(song);
           }}
-          aria-label={isLiked ? 'Unlike song' : 'Like song'}
-          className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
-        >
-          <Heart
-            className={`w-4 h-4 transition-transform active:scale-125 ${
-              isLiked ? 'text-[#1ED760] fill-[#1ED760]' : 'text-[#B3B3B3] hover:text-white'
-            }`}
-          />
-        </button>
+          activeLabel="Unlike song"
+          inactiveLabel="Like song"
+          className={`p-1.5 rounded-full hover:bg-white/10 cursor-pointer btn-lift btn-focus ${
+            isLiked ? 'text-[#1ED760]' : 'text-[#B3B3B3] hover:text-white'
+          }`}
+        />
 
         {onAddToPlaylist && (
           <button

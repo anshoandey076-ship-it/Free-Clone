@@ -134,9 +134,15 @@ export default function SongContextMenu({
             ref={menuRef}
             onClick={(e) => e.stopPropagation()}
             className={`fixed z-[9999] min-w-[190px] w-max whitespace-nowrap ${
-              positioned ? 'opacity-100' : 'opacity-0'
-            } bg-[#242424] border border-[#7C7C7C]/40 rounded-md p-1.5 text-xs animate-fade-in`}
-            style={{ top: position.top, left: position.left }}
+              positioned ? 'opacity-100 menu-pop-in' : 'opacity-0'
+            } bg-[#242424] border border-[#7C7C7C]/40 rounded-md p-1.5 text-xs`}
+            style={{
+              top: position.top,
+              left: position.left,
+              transformOrigin: `${position.flip ? 'bottom' : 'top'} ${
+                position.alignRight ? 'right' : 'left'
+              }`,
+            }}
           >
             {showPlaylists ? (
               <>

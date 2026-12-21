@@ -90,6 +90,7 @@ concurrent duplicate fetches.
 
 const CACHE_TTL_SEARCH = 60 * 1000;
 const CACHE_TTL_STATIC = 300 * 1000;
+const STALE_GRACE_MS = 60 * 1000;
 
 const cache = new Map(); // key => { data, expiry }
 const inFlight = new Map(); // key => Promise
@@ -114,6 +115,47 @@ function isExpired(entry) {
   return Date.now() >= entry.expiry;
 }
 
+function isUncacheableUrl(url) {
+  const lower = url.toLowerCase();
+  return lower.includes('/api/audio') || lower.includes('/api/audio-info');
+}
+
+function buildRequest({ key, url, method, body, opts, init, ttl, cacheable = true }) {
+  const effectiveTimeout = opts.timeoutMs !== undefined ? opts.timeoutMs : 8000;
+  const promise = (async () => {
+    const res =
+      effectiveTimeout > 0
+        ? await fetchWithTimeout(url, { ...init, signal: opts.signal }, effectiveTimeout)
+        : await fetch(url, {
+            ...init,
+            ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+          });
+    if (!res.ok) {
+      const err = new Error(`API ${res.status} for ${url}`);
+      err.status = res.status;
+      throw err;
+    }
+    const data = await res.json();
+
+    if (method === 'GET' && cacheable && ttl > 0) {
+      cache.set(key, { data, expiry: Date.now() + ttl });
+    }
+    return data;
+  })();
+
+promise.finally(() => {
+      if (!opts.skipDedup && inFlight.get(key) === promise) {
+        inFlight.delete(key);
+      }
+    }).catch(() => {});
+
+  if (!opts.skipDedup) {
+    inFlight.set(key, promise);
+  }
+
+  return promise;
+}
+
 export function clearApiCache() {
   cache.clear();
   inFlight.clear();
@@ -131,20 +173,8 @@ export async function apiRequest(input, opts = {}) {
 
   const skipCache = opts.skipCache === true;
   const skipDedup = opts.skipDedup === true;
+  const bypassCache = method === 'GET' && isUncacheableUrl(url);
   const ttl = opts.ttl !== undefined ? opts.ttl : defaultTtlFor(url);
-
-  // Return cached (non-expired) response for GET requests.
-  if (method === 'GET' && !skipCache) {
-    const cached = cache.get(key);
-    if (cached && !isExpired(cached)) {
-      return cached.data;
-    }
-  }
-
-  // In-flight dedup: return the existing promise for identical in-flight requests.
-  if (!skipDedup && inFlight.has(key)) {
-    return inFlight.get(key);
-  }
 
   const headers = { 'Content-Type': 'application/json', ...opts.headers };
   const init = {
@@ -153,44 +183,43 @@ export async function apiRequest(input, opts = {}) {
     ...(body !== undefined ? { body } : {}),
   };
 
-  const promise = (async () => {
-    // Default 8s timeout for API calls unless caller opts out with timeoutMs: 0.
-    // Search uses raw fetch in App.jsx and is intentionally not affected.
-    const effectiveTimeout = opts.timeoutMs !== undefined ? opts.timeoutMs : 8000;
-    const urlForFetch = url;
-    const res =
-      effectiveTimeout > 0
-        ? await fetchWithTimeout(urlForFetch, { ...init, signal: opts.signal }, effectiveTimeout)
-        : await fetch(urlForFetch, {
-            ...init,
-            ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
-          });
-    if (!res.ok) {
-      const err = new Error(`API ${res.status} for ${url}`);
-      err.status = res.status;
-      throw err;
+  if (method === 'GET' && !bypassCache && !skipCache) {
+    const cached = cache.get(key);
+    if (cached && !isExpired(cached)) {
+      return cached.data;
     }
-    const data = await res.json();
-
-    // Populate cache for successful GET responses.
-    if (method === 'GET' && !skipCache && ttl > 0) {
-      cache.set(key, { data, expiry: Date.now() + ttl });
+    if (cached && Date.now() < cached.expiry + STALE_GRACE_MS) {
+      if (inFlight.has(key)) return inFlight.get(key);
+      if (!skipDedup) {
+        buildRequest({
+          key,
+          url,
+          method,
+          body,
+          opts: { ...opts, signal: undefined, skipDedup: false },
+          init,
+          ttl,
+          cacheable: true,
+        });
+      }
+      return cached.data;
     }
-    return data;
-  })();
-
-  // Clean up in-flight entry when settled so subsequent calls re-fetch.
-  promise.finally(() => {
-    if (!skipDedup && inFlight.get(key) === promise) {
-      inFlight.delete(key);
-    }
-  });
-
-  if (!skipDedup) {
-    inFlight.set(key, promise);
   }
 
-  return promise;
+  if (!bypassCache && !skipDedup && inFlight.has(key)) {
+    return inFlight.get(key);
+  }
+
+  return buildRequest({
+    key,
+    url,
+    method,
+    body,
+    opts: { ...opts, skipDedup: bypassCache },
+    init,
+    ttl,
+    cacheable: !bypassCache && !skipCache,
+  });
 }
 
 export { API_BASE as API_BASE_URL };

@@ -12,6 +12,7 @@ import {
   User,
 } from 'lucide-react';
 import { ThemeSelector } from './ThemeProvider';
+import HoldConfirm from './HoldConfirm';
 
 const SHORTCUTS = [
   { key: 'Space', desc: 'Play or pause current track / episode' },
@@ -148,7 +149,7 @@ export default function AccountView({
                     key={q}
                     type="button"
                     onClick={() => onAudioQualityChange?.(q)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer toggle-squash ${
                       active
                         ? 'bg-[#1ED760] text-[#000000]'
                         : 'bg-[#242424] text-white hover:bg-[#242424]/80'
@@ -173,7 +174,7 @@ export default function AccountView({
                     key={rate}
                     type="button"
                     onClick={() => onPlaybackRateChange?.(rate)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer toggle-squash ${
                       active
                         ? 'bg-[#1ED760] text-[#000000]'
                         : 'bg-[#242424] text-white hover:bg-[#242424]/80'
@@ -226,14 +227,19 @@ export default function AccountView({
             Removes cached track metadata, search history, and recent playback history stored in this browser.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onResetLocalCache}
-          className="btn-secondary h-[40px] px-5 border-[#FF4D4D]/60 text-[#FF4D4D] btn-lift btn-press btn-focus"
-        >
-          <Trash2 className="w-4 h-4" />
-          <span>Clear cache</span>
-        </button>
+        <div className="w-full sm:w-52 shrink-0">
+          <HoldConfirm
+            onConfirm={onResetLocalCache}
+            holdMs={800}
+            ariaLabel="Hold to clear local cache"
+            className="!border-[#FF4D4D]/60 !text-[#FF4D4D]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Trash2 className="w-4 h-4" />
+              <span>Hold to clear cache</span>
+            </span>
+          </HoldConfirm>
+        </div>
       </section>
     </div>
   );

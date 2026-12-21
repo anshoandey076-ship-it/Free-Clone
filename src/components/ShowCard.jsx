@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Podcast, Play } from 'lucide-react';
+import { SpotlightCard } from './MotionPrimitives';
 
 export default function ShowCard({ show, onSelectShow }) {
   const [imgError, setImgError] = useState(false);
 
   return (
-    <div
+    <SpotlightCard
+      tilt
       onClick={() => onSelectShow(show.id)}
       className="group rounded-md p-[16px] bg-[#1C1C1C] hover:bg-[#242424] transition-colors duration-200 cursor-pointer"
     >
@@ -50,6 +52,6 @@ export default function ShowCard({ show, onSelectShow }) {
           <span className="chip truncate max-w-full">{show.genre}</span>
         </div>
       )}
-    </div>
+    </SpotlightCard>
   );
 }

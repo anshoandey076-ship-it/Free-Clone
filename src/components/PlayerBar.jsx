@@ -22,6 +22,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import { LiquidHeartButton } from './MotionPrimitives';
 
 const SPEED_OPTIONS = [1, 1.25, 1.5, 2];
 
@@ -78,17 +79,10 @@ export default function PlayerBar({
   return (
     <footer
       aria-label="Music player controls"
-      className={`fixed bottom-0 left-0 right-0 z-40 bg-[#121212] border-t px-3 sm:px-5 py-2.5 md:h-[90px] md:py-0 flex flex-col justify-center transition-colors duration-200 ${
-        isPlaying ? 'border-[#1ED760]/40' : 'border-[#7C7C7C]/30'
+      className={`fixed bottom-0 left-0 right-0 z-40 bg-[#121212]/95 backdrop-blur-md border-t px-3 sm:px-5 py-2.5 md:h-[88px] md:py-2 flex flex-col justify-center transition-colors duration-200 ${
+        isPlaying ? 'border-white/15' : 'border-white/10'
       }`}
     >
-      {/* Subtle live top hairline glow while playing */}
-      {isPlaying && (
-        <div
-          className="absolute top-0 left-0 h-[2px] bg-gradient-to-r from-[#1ED760]/40 via-[#1ED760] to-[#1ED760]/40 transition-colors duration-300 pointer-events-none"
-          style={{ width: `${progressPct}%` }}
-        />
-      )}
       {/* Desktop 3-column layout */}
       <div className="hidden md:grid md:grid-cols-[1fr_1.4fr_1fr] items-center gap-4 w-full max-w-[1800px] mx-auto">
         {/* Left: Track Info */}
@@ -145,20 +139,15 @@ export default function PlayerBar({
                   </p>
                 ) : null}
               </div>
-              <button
-                type="button"
+              <LiquidHeartButton
+                active={isLiked}
                 onClick={() => onToggleLike(currentSong)}
-                aria-label={isLiked ? 'Unlike current song' : 'Like current song'}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 cursor-pointer btn-lift btn-press btn-focus"
-              >
-                <Heart
-                  className={`w-4 h-4 ${
-                    isLiked
-                      ? 'text-[#1ED760] fill-[#1ED760]'
-                      : 'text-[#B3B3B3] hover:text-white'
-                  }`}
-                />
-              </button>
+                activeLabel="Unlike current song"
+                inactiveLabel="Like current song"
+                className={`p-2 rounded-full hover:bg-white/10 shrink-0 cursor-pointer btn-lift btn-focus ${
+                  isLiked ? 'text-[#1ED760]' : 'text-[#B3B3B3] hover:text-white'
+                }`}
+              />
             </>
           ) : (
             <div className="flex items-center gap-3 text-xs text-[#B3B3B3]">
@@ -169,8 +158,8 @@ export default function PlayerBar({
         </div>
 
         {/* Center: Playback Controls & Progress Bar */}
-        <div className="flex flex-col items-center gap-1.5 w-full max-w-xl mx-auto">
-          <div className="flex items-center gap-4">
+        <div className="flex flex-col items-center gap-2 w-full max-w-xl mx-auto">
+          <div className="flex items-center gap-3.5">
             {isPodcast ? (
               <button
                 type="button"
@@ -187,7 +176,7 @@ export default function PlayerBar({
                 onClick={onToggleShuffle}
                 aria-label="Toggle shuffle"
                 title={isShuffle ? 'Shuffle: On' : 'Shuffle: Off'}
-                className={`relative p-1.5 transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                className={`relative p-1.5 transition-colors cursor-pointer btn-lift toggle-squash btn-focus ${
                   isShuffle ? 'text-[#1ED760]' : 'text-[#B3B3B3] hover:text-white'
                 }`}
               >
@@ -213,7 +202,7 @@ export default function PlayerBar({
               onClick={onTogglePlay}
               disabled={!currentSong}
               aria-label={isPlaying ? 'Pause' : 'Play'}
-              className="w-9 h-9 rounded-full bg-[#FFFFFF] hover:scale-105 text-[#000000] disabled:opacity-50 flex items-center justify-center transition-transform cursor-pointer disabled:cursor-not-allowed btn-lift btn-press btn-focus"
+              className="w-9 h-9 rounded-full bg-[#FFFFFF] hover:scale-105 text-[#000000] disabled:opacity-50 flex items-center justify-center transition-transform cursor-pointer disabled:cursor-not-allowed btn-lift toggle-squash btn-focus"
             >
               {isLoadingAudio ? (
                 <Loader2 className="w-4 h-4 animate-spin text-[#000000]" />
@@ -250,7 +239,7 @@ export default function PlayerBar({
                 onClick={onCycleRepeat}
                 aria-label="Cycle repeat mode"
                 title={`Repeat: ${repeatMode}`}
-                className={`relative p-1.5 transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                className={`relative p-1.5 transition-colors cursor-pointer btn-lift toggle-squash btn-focus ${
                   repeatMode !== 'off'
                     ? 'text-[#1ED760]'
                     : 'text-[#B3B3B3] hover:text-white'
@@ -329,13 +318,13 @@ export default function PlayerBar({
           <button
             type="button"
             onClick={onOpenQueue}
-            className="relative p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+            className="relative w-8 h-8 flex items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
             aria-label={`Queue${queueLength > 0 ? ` (${queueLength})` : ''}`}
             title="Queue"
           >
             <ListMusic className="w-4 h-4" />
             {queueLength > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1ED760] text-black text-[9px] font-bold flex items-center justify-center">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#1ED760] text-black text-[9px] font-extrabold leading-none flex items-center justify-center tabular-nums">
                 {queueLength > 99 ? '99+' : queueLength}
               </span>
             )}
@@ -377,7 +366,7 @@ export default function PlayerBar({
             onClick={onToggleMute}
             aria-label={isMuted ? 'Unmute' : 'Mute'}
             title="Mute (M)"
-            className="p-1.5 text-[#B3B3B3] hover:text-white transition-colors cursor-pointer btn-lift btn-press btn-focus"
+            className="p-1.5 text-[#B3B3B3] hover:text-white transition-colors cursor-pointer btn-lift toggle-squash btn-focus"
           >
             <VolumeIcon className="w-4 h-4" />
           </button>

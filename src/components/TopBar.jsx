@@ -47,6 +47,7 @@ export default function TopBar({
 }) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const menuRef = useRef(null);
   const searchBoxRef = useRef(null);
 
@@ -74,7 +75,7 @@ export default function TopBar({
     historyOpen && !searchQuery.trim() && searchHistory.length > 0;
 
   return (
-    <header className="sticky top-0 z-20 bg-[#121212] border-b border-[#7C7C7C]/20 px-3 sm:px-6 py-2.5">
+    <header className="sticky top-0 z-20 bg-[#121212]/90 backdrop-blur-md border-b border-white/[0.07] px-3 sm:px-6 py-2.5">
       <div className="flex items-center gap-2.5 sm:gap-3">
         {/* Mobile Sidebar Toggle + Clickable Mobile Logo */}
         <button
@@ -104,10 +105,10 @@ export default function TopBar({
             disabled={!canGoBack}
             aria-label="Go back"
             title="Back"
-            className={`w-8 h-8 rounded-full flex items-center justify-center border border-[#7C7C7C]/30 transition-colors ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center border border-white/10 transition-colors ${
               canGoBack
-                ? 'bg-[#0a0a0a]/80 hover:bg-[#242424] text-white cursor-pointer'
-                : 'bg-[#0a0a0a]/40 text-[#5a5a5a] cursor-not-allowed'
+                ? 'bg-[#242424] hover:bg-[#2c2c2c] text-white cursor-pointer'
+                : 'bg-[#1C1C1C] text-[#6a6a6a] cursor-not-allowed'
             } btn-lift btn-press btn-focus`}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -118,10 +119,10 @@ export default function TopBar({
             disabled={!canGoForward}
             aria-label="Go forward"
             title="Forward"
-            className={`w-9 h-9 rounded-full flex items-center justify-center border border-[#7C7C7C]/30 transition-colors ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center border border-white/10 transition-colors ${
               canGoForward
-                ? 'bg-[#242424] hover:bg-[#242424]/80 text-white cursor-pointer'
-                : 'bg-[#1C1C1C] text-[#7C7C7C] cursor-not-allowed'
+                ? 'bg-[#242424] hover:bg-[#2c2c2c] text-white cursor-pointer'
+                : 'bg-[#1C1C1C] text-[#6a6a6a] cursor-not-allowed'
             } btn-lift btn-press btn-focus`}
           >
             <ChevronRight className="w-4 h-4" />
@@ -131,7 +132,7 @@ export default function TopBar({
             onClick={() => onNavigate({ type: 'home' })}
             aria-label="Home"
             title="Home"
-            className={`icon-button ml-1 ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center bg-[#242424] hover:bg-[#2c2c2c] border border-white/10 ml-1 transition-colors cursor-pointer ${
               activeView.type === 'home' ? 'text-[#1ED760]' : 'text-white'
             } btn-lift btn-press btn-focus`}
           >
@@ -140,7 +141,12 @@ export default function TopBar({
         </div>
 
         {/* Centered Pill Search Bar + Recent Searches Dropdown */}
-        <div ref={searchBoxRef} className="relative flex-1 max-w-md min-w-0">
+        <div
+          ref={searchBoxRef}
+          className={`relative flex-1 min-w-0 transition-[max-width,flex-grow] duration-250 ease-out ${
+            searchFocused || searchQuery ? 'max-w-xl md:flex-[1.35]' : 'max-w-md'
+          }`}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -155,7 +161,11 @@ export default function TopBar({
               ref={searchInputRef}
               type="search"
               value={searchQuery}
-              onFocus={() => setHistoryOpen(true)}
+              onFocus={() => {
+                setSearchFocused(true);
+                setHistoryOpen(true);
+              }}
+              onBlur={() => setSearchFocused(false)}
               onClick={() => setHistoryOpen(true)}
               onChange={(e) => {
                 onSearchChange(e.target.value);
@@ -189,7 +199,7 @@ export default function TopBar({
             <div
               role="listbox"
               aria-label="Recent searches"
-              className="absolute left-0 right-0 mt-2 bg-[#242424] border border-[#7C7C7C]/30 rounded-md overflow-hidden z-40"
+              className="absolute left-0 right-0 min-w-[260px] mt-2 bg-[#242424] border border-[#7C7C7C]/30 rounded-md overflow-hidden z-40 origin-top menu-pop-in"
             >
               <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#7C7C7C]/20">
                 <span className="text-label-sm font-label text-[#B3B3B3]">
@@ -291,7 +301,9 @@ export default function TopBar({
               </button>
 
               {accountMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-[#242424] border border-[#7C7C7C]/30 rounded-md p-2 z-40">
+                <div
+                  className="absolute right-0 mt-2 w-64 bg-[#242424] border border-[#7C7C7C]/30 rounded-md p-2 z-40 origin-top-right menu-pop-in"
+                >
                   <div className="px-3 py-2 border-b border-[#7C7C7C]/20">
                     <p className="text-xs font-bold text-white truncate">
                       {displayUsername}

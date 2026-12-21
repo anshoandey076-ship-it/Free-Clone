@@ -63,10 +63,24 @@ function throwIfError(error, action) {
   throw wrapped;
 }
 
+const LIBRARY_CACHE_TTL = 30 * 1000;
+const libraryCache = new Map(); // userId => { data, expiry }
+
+function invalidateLibraryCache(userId) {
+  if (userId) libraryCache.delete(userId);
+}
+
+export function clearLibraryCache() {
+  libraryCache.clear();
+}
+
 export async function fetchUserLibrary(userId) {
   if (!supabase || !userId) {
     throw new Error('Supabase client is not initialized.');
   }
+
+  const cached = libraryCache.get(userId);
+  if (cached && Date.now() < cached.expiry) return cached.data;
 
   const [likedRes, playlistsRes, playlistSongsRes] = await Promise.all([
     supabase
@@ -83,6 +97,7 @@ export async function fetchUserLibrary(userId) {
       .from('playlist_songs')
       .select('*')
       .eq('user_id', userId)
+      .order('position', { ascending: true })
       .order('added_at', { ascending: true }),
   ]);
 
@@ -117,7 +132,12 @@ export async function fetchUserLibrary(userId) {
     songIds: songsByPlaylist.get(pl.id) || [],
   }));
 
-  return { likedIds, playlists, tracks };
+return rememberLibrary(userId, { likedIds, playlists, tracks });
+}
+
+function rememberLibrary(userId, library) {
+  libraryCache.set(userId, { data: library, expiry: Date.now() + LIBRARY_CACHE_TTL });
+  return library;
 }
 
 export async function addLikedSong(userId, song) {
@@ -127,7 +147,8 @@ export async function addLikedSong(userId, song) {
   const { error } = await supabase
     .from('liked_songs')
     .upsert(songToRow(userId, song), { onConflict: 'user_id,song_id' });
-  throwIfError(error, 'saving liked song');
+throwIfError(error, 'saving liked song');
+  invalidateLibraryCache(userId);
 }
 
 export async function removeLikedSong(userId, songId) {
@@ -139,7 +160,8 @@ export async function removeLikedSong(userId, songId) {
     .delete()
     .eq('user_id', userId)
     .eq('song_id', songId);
-  throwIfError(error, 'removing liked song');
+throwIfError(error, 'removing liked song');
+  invalidateLibraryCache(userId);
 }
 
 export async function createCloudPlaylist(userId, playlist) {
@@ -161,7 +183,8 @@ export async function createCloudPlaylist(userId, playlist) {
     .insert(payload)
     .select()
     .single();
-  throwIfError(error, 'creating playlist');
+throwIfError(error, 'creating playlist');
+  invalidateLibraryCache(userId);
 
   return {
     id: data.id,
@@ -182,22 +205,121 @@ export async function deleteCloudPlaylist(userId, playlistId) {
     .delete()
     .eq('user_id', userId)
     .eq('id', playlistId);
-  throwIfError(error, 'deleting playlist');
+throwIfError(error, 'deleting playlist');
+  invalidateLibraryCache(userId);
 }
 
-export async function addSongToCloudPlaylist(userId, playlistId, song) {
+export async function addSongToCloudPlaylist(userId, playlistId, song, position = 0) {
   if (!supabase || !userId || !playlistId || !song?.id) {
     throw new Error('Cannot add song to playlist: missing required IDs.');
   }
   if (!isUuid(playlistId)) {
     throw new Error(`Playlist is not synced to cloud yet (${playlistId}).`);
   }
+  const orderIndex = Math.max(0, Number(position) || 0);
+  const addedAt = new Date(Date.now() + orderIndex * 1000).toISOString();
   const { error } = await supabase
     .from('playlist_songs')
-    .upsert(songToRow(userId, song, { playlist_id: playlistId }), {
-      onConflict: 'playlist_id,song_id',
-    });
+    .upsert(
+      songToRow(userId, song, {
+        playlist_id: playlistId,
+        position: orderIndex,
+        added_at: addedAt,
+      }),
+      { onConflict: 'playlist_id,song_id' }
+    );
   throwIfError(error, 'adding song to playlist');
+  invalidateLibraryCache(userId);
+}
+
+export async function updateCloudPlaylist(userId, playlistId, updates = {}) {
+  if (!supabase || !userId || !playlistId) {
+    throw new Error('Cannot update playlist: missing user or playlist ID.');
+  }
+  if (!isUuid(playlistId)) {
+    throw new Error(`Invalid playlist ID (${playlistId}).`);
+  }
+  const payload = {};
+  if (typeof updates.name === 'string') payload.name = updates.name;
+  if (typeof updates.description === 'string') payload.description = updates.description;
+  if (typeof updates.accent === 'string') payload.accent = updates.accent;
+  if (Object.keys(payload).length === 0) return null;
+
+  const { data, error } = await supabase
+    .from('playlists')
+    .update(payload)
+    .eq('user_id', userId)
+    .eq('id', playlistId)
+    .select()
+    .single();
+  throwIfError(error, 'updating playlist');
+  invalidateLibraryCache(userId);
+  return data;
+}
+
+export async function reorderCloudPlaylistSongs(
+  userId,
+  playlistId,
+  songIds,
+  trackMap = {}
+) {
+  if (!supabase || !userId || !playlistId) {
+    throw new Error('Cannot reorder playlist: missing user or playlist ID.');
+  }
+  if (!isUuid(playlistId)) {
+    throw new Error(`Playlist is not synced to cloud yet (${playlistId}).`);
+  }
+  if (!Array.isArray(songIds)) {
+    throw new Error('Cannot reorder playlist: expected a song ID list.');
+  }
+
+  const { data: existing, error: selectError } = await supabase
+    .from('playlist_songs')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('playlist_id', playlistId);
+  throwIfError(selectError, 'loading playlist songs');
+
+  const metaById = new Map((existing || []).map((row) => [row.song_id, rowToSong(row)]));
+  const ordered = songIds.map((id) => trackMap?.[id] || metaById.get(id) || { id });
+  const seen = new Set();
+  const uniqueOrdered = ordered.filter((song) => {
+    if (!song?.id || seen.has(song.id)) return false;
+    seen.add(song.id);
+    return true;
+  });
+
+  const base = Date.now();
+  const rows = uniqueOrdered.map((song, index) =>
+    songToRow(userId, song, {
+      playlist_id: playlistId,
+      position: index,
+      added_at: new Date(base + index * 1000).toISOString(),
+    })
+  );
+
+  if (rows.length > 0) {
+    const { error } = await supabase
+      .from('playlist_songs')
+      .upsert(rows, { onConflict: 'playlist_id,song_id' });
+    throwIfError(error, 'reordering playlist songs');
+  }
+
+  const kept = new Set(uniqueOrdered.map((song) => song.id));
+  const removed = (existing || []).filter((row) => !kept.has(row.song_id));
+  if (removed.length > 0) {
+    const { error } = await supabase
+      .from('playlist_songs')
+      .delete()
+      .eq('user_id', userId)
+      .eq('playlist_id', playlistId)
+      .in('song_id', removed.map((row) => row.song_id));
+    throwIfError(error, 'removing songs from playlist');
+  }
+
+  invalidateLibraryCache(userId);
+
+  return uniqueOrdered.map((song) => song.id);
 }
 
 export async function removeSongFromCloudPlaylist(userId, playlistId, songId) {
@@ -211,12 +333,61 @@ export async function removeSongFromCloudPlaylist(userId, playlistId, songId) {
     .eq('user_id', userId)
     .eq('playlist_id', playlistId)
     .eq('song_id', songId);
-  throwIfError(error, 'removing song from playlist');
+throwIfError(error, 'removing song from playlist');
+  invalidateLibraryCache(userId);
+}
+
+export function buildGuestMergePlan(
+  userId,
+  guestLikedIds,
+  guestPlaylists,
+  guestTrackMap,
+  existingCloud
+) {
+  const existingLiked = new Set(existingCloud?.likedIds || []);
+  const likedRows = (guestLikedIds || [])
+    .filter((id) => !existingLiked.has(id) && guestTrackMap?.[id])
+    .map((id) => songToRow(userId, guestTrackMap[id]));
+
+  const existingNames = new Set(
+    (existingCloud?.playlists || []).map((pl) => (pl.name || '').trim().toLowerCase())
+  );
+
+  const playlists = [];
+  let sortOrder = 0;
+
+  for (const pl of guestPlaylists || []) {
+    const nameKey = (pl.name || '').trim().toLowerCase();
+    const seen = new Set();
+    const validSongs = (pl.songIds || [])
+      .map((id) => guestTrackMap?.[id])
+      .filter((song) => {
+        if (!song?.id || seen.has(song.id)) return false;
+        seen.add(song.id);
+        return true;
+      });
+
+    const isDefaultEmpty = pl.id === 'pl-1' && validSongs.length === 0;
+    if (isDefaultEmpty || existingNames.has(nameKey)) continue;
+
+    playlists.push({
+      name: pl.name,
+      description: pl.description,
+      accent: pl.accent,
+      songs: validSongs,
+      sortOrder: sortOrder++,
+    });
+  }
+
+  return { likedRows, playlists };
 }
 
 /**
  * Merges guest localStorage liked songs & non-empty playlists into Supabase
  * when a guest signs in explicitly (not on page reloads).
+ *
+ * Playlist creation and song inserts are batched so a guest with N playlists
+ * costs a fixed number of round trips instead of 2N sequential writes.
  */
 export async function mergeGuestDataIntoCloud(
   userId,
@@ -224,55 +395,69 @@ export async function mergeGuestDataIntoCloud(
   guestPlaylists,
   guestTrackMap
 ) {
+  invalidateLibraryCache(userId);
   const cloud = await fetchUserLibrary(userId);
-  const existingLiked = new Set(cloud.likedIds);
+  const plan = buildGuestMergePlan(
+    userId,
+    guestLikedIds,
+    guestPlaylists,
+    guestTrackMap,
+    cloud
+  );
 
-  const newLikedRows = (guestLikedIds || [])
-    .filter((id) => !existingLiked.has(id) && guestTrackMap?.[id])
-    .map((id) => songToRow(userId, guestTrackMap[id]));
+  if (plan.likedRows.length === 0 && plan.playlists.length === 0) return cloud;
 
-  if (newLikedRows.length > 0) {
+  if (plan.likedRows.length > 0) {
     const { error } = await supabase
       .from('liked_songs')
-      .upsert(newLikedRows, { onConflict: 'user_id,song_id' });
+      .upsert(plan.likedRows, { onConflict: 'user_id,song_id' });
     throwIfError(error, 'merging guest liked songs');
   }
 
-  const existingNames = new Set(
-    cloud.playlists.map((p) => p.name.trim().toLowerCase())
-  );
+  if (plan.playlists.length > 0) {
+    const { data: created, error } = await supabase
+      .from('playlists')
+      .insert(
+        plan.playlists.map((pl) => ({
+          user_id: userId,
+          name: pl.name,
+          description: pl.description || 'Custom user playlist',
+          accent: pl.accent || '#1ED760',
+        }))
+      )
+      .select();
+    throwIfError(error, 'merging guest playlists');
 
-  let mergedAnyPlaylist = false;
-  for (const pl of guestPlaylists || []) {
-    const nameKey = (pl.name || '').trim().toLowerCase();
-    const validSongs = (pl.songIds || [])
-      .map((id) => guestTrackMap?.[id])
-      .filter(Boolean);
+    const createdRows = created || [];
+    if (createdRows.length !== plan.playlists.length) {
+      throw new Error('Guest playlist merge returned an unexpected number of playlists.');
+    }
 
-    const isDefaultEmpty = pl.id === 'pl-1' && validSongs.length === 0;
-    if (isDefaultEmpty || existingNames.has(nameKey)) continue;
-
-    const created = await createCloudPlaylist(userId, {
-      name: pl.name,
-      description: pl.description,
-      accent: pl.accent,
+    const base = Date.now();
+    const songRows = [];
+    createdRows.forEach((playlist, index) => {
+      const source = plan.playlists[index];
+      source.songs.forEach((song, songIndex) => {
+        songRows.push(
+          songToRow(userId, song, {
+            playlist_id: playlist.id,
+            position: songIndex,
+            added_at: new Date(base + songIndex * 1000).toISOString(),
+          })
+        );
+      });
     });
-    if (created && validSongs.length > 0) {
-      const rows = validSongs.map((s) =>
-        songToRow(userId, s, { playlist_id: created.id })
-      );
+
+    if (songRows.length > 0) {
       const { error } = await supabase
         .from('playlist_songs')
-        .upsert(rows, { onConflict: 'playlist_id,song_id' });
+        .upsert(songRows, { onConflict: 'playlist_id,song_id' });
       throwIfError(error, 'merging guest playlist songs');
     }
-    mergedAnyPlaylist = true;
   }
 
-  if (newLikedRows.length > 0 || mergedAnyPlaylist) {
-    return fetchUserLibrary(userId);
-  }
-  return cloud;
+  invalidateLibraryCache(userId);
+  return fetchUserLibrary(userId);
 }
 
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import { INITIAL_PLAYLISTS } from './data/musicData';
 import { supabase } from './lib/supabase';
-import { apiUrl } from './lib/api';
+import { apiUrl, apiRequest } from './lib/api';
 import {
   fetchUserLibrary,
   mergeGuestDataIntoCloud,
@@ -12,8 +12,12 @@ import {
   deleteCloudPlaylist,
   addSongToCloudPlaylist,
   removeSongFromCloudPlaylist,
+  updateCloudPlaylist,
+  reorderCloudPlaylistSongs,
+  clearLibraryCache,
   formatSupabaseError,
 } from './lib/cloudSync';
+import { moveItem, runOptimisticMutation } from './lib/optimistic';
 import {
   updateMediaSessionMetadata,
   updateMediaSessionPlaybackState,
@@ -81,7 +85,7 @@ function AppContent() {
       typeof window !== 'undefined'
         ? parsePathname(window.location.pathname, window.location.search)
         : { type: 'home' };
-    return { stack: [initial], index: 0 };
+    return { stack: [initial], index: 0, dir: 'none' };
   });
   const activeView = navHistory.stack[navHistory.index] || { type: 'home' };
   const canGoBack = navHistory.index > 0;
@@ -110,7 +114,7 @@ function AppContent() {
           window.history.pushState(nextView, '', nextPath);
         }
       }
-      return { stack: nextStack, index: nextStack.length - 1 };
+      return { stack: nextStack, index: nextStack.length - 1, dir: 'forward' };
     });
   }, []);
 
@@ -129,8 +133,10 @@ function AppContent() {
   // Supabase Auth & Cloud Sync state
   const [user, setUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('idle');
-  const [syncError, setSyncError] = useState(null);
+const [syncError, setSyncError] = useState(null);
   const activeUserIdRef = useRef(null);
+  const syncSeqRef = useRef(0);
+  const [authAnnouncement, setAuthAnnouncement] = useState('');
 
   // Live catalog state from Music & Podcast API — seeded from the last
   // successful fetch so first paint is instant; refreshed in the background.
@@ -337,10 +343,12 @@ function AppContent() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const showToast = useCallback((msg) => {
-    setToastMsg(msg);
+  const showToast = useCallback((msg, options = {}) => {
+    const { actionLabel, onAction, duration } = options;
+    setToastMsg(actionLabel ? { text: msg, actionLabel, onAction } : msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastMsg(null), 2400);
+    const ms = duration ?? (actionLabel ? 5000 : 2400);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), ms);
   }, []);
 
   const saveSearchQuery = useCallback((rawQuery) => {
@@ -393,9 +401,10 @@ function AppContent() {
   // Helper to sync user's cloud library cleanly
   const formatSyncError = useCallback((err) => formatSupabaseError(err), []);
 
-  const syncFromCloud = useCallback(
+const syncFromCloud = useCallback(
     async (sessionUser, shouldMergeGuest = false) => {
       if (!sessionUser?.id) return;
+      const seq = ++syncSeqRef.current;
       setSyncStatus('syncing');
       setSyncError(null);
       try {
@@ -412,19 +421,37 @@ function AppContent() {
             )
           : await fetchUserLibrary(sessionUser.id);
 
-        if (activeUserIdRef.current !== sessionUser.id) return;
+        if (syncSeqRef.current !== seq || activeUserIdRef.current !== sessionUser.id) return;
         setLikedIds(cloud.likedIds);
         setPlaylists(cloud.playlists);
         setTrackMap((prev) => ({ ...prev, ...cloud.tracks }));
         setSyncStatus('synced');
       } catch (err) {
-        if (activeUserIdRef.current !== sessionUser.id) return;
+        if (syncSeqRef.current !== seq || activeUserIdRef.current !== sessionUser.id) return;
         setSyncStatus('error');
         setSyncError(formatSyncError(err));
       }
     },
     [formatSyncError]
   );
+
+  const handleAuthenticated = useCallback(() => {
+    setAuthAnnouncement('Signed in. Loading your library.');
+    window.setTimeout(() => {
+      const heading = document.querySelector('h1');
+      if (heading) {
+        heading.setAttribute('tabindex', '-1');
+        heading.focus();
+      }
+    }, 80);
+  }, []);
+
+  const retrySync = useCallback(() => {
+    if (!user?.id) return;
+    setSyncError(null);
+    setSyncStatus('syncing');
+    syncFromCloud(user, false);
+  }, [user, syncFromCloud]);
 
   // Subscribe to Supabase auth session changes
   const hadInitialAuthRef = useRef(false);
@@ -439,9 +466,11 @@ function AppContent() {
       const nextUser = session?.user || null;
       const prevId = activeUserIdRef.current;
 
-      if (event === 'INITIAL_SESSION') {
+if (event === 'INITIAL_SESSION') {
         hadInitialAuthRef.current = true;
         activeUserIdRef.current = nextUser?.id || null;
+        syncSeqRef.current += 1;
+        if (nextUser) clearLibraryCache();
         setUser(nextUser);
         if (nextUser) {
           syncFromCloud(nextUser, false);
@@ -451,6 +480,8 @@ function AppContent() {
 
       if (event === 'SIGNED_IN' && nextUser) {
         activeUserIdRef.current = nextUser.id;
+        syncSeqRef.current += 1;
+        if (nextUser.id !== prevId) clearLibraryCache();
         setUser(nextUser);
         if (nextUser.id !== prevId) {
           syncFromCloud(nextUser, hadInitialAuthRef.current && !prevId);
@@ -464,9 +495,11 @@ function AppContent() {
         return;
       }
 
-      if (event === 'SIGNED_OUT') {
+if (event === 'SIGNED_OUT') {
+        syncSeqRef.current += 1;
         activeUserIdRef.current = null;
         setUser(null);
+        clearLibraryCache();
         setSyncStatus('idle');
         setSyncError(null);
         setLikedIds(readStorage(STORAGE_KEYS.LIKED, []));
@@ -494,12 +527,14 @@ function AppContent() {
   const loadHome = useCallback(async () => {
     if (!hasHomeDataRef.current) setHomeLoading(true);
     setHomeError(null);
-    const controller = new AbortController();
+const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(apiUrl('/api/home'), { signal: controller.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = await apiRequest('/api/home', {
+        signal: controller.signal,
+        timeoutMs: 8000,
+        ttl: 300000,
+      });
       const tSongs = data.trendingSongs || [];
       const pArtists = data.popularArtists || [];
       const pPodcasts = data.popularPodcasts || [];
@@ -557,13 +592,13 @@ function AppContent() {
     setSearchLoading(true);
     setSearchError(null);
 
-    const timer = window.setTimeout(async () => {
+const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(apiUrl(`/api/search?q=${encodeURIComponent(q)}`), {
+        const data = await apiRequest(`/api/search?q=${encodeURIComponent(q)}`, {
           signal: controller.signal,
+          timeoutMs: 8000,
+          ttl: 60000,
         });
-        if (!res.ok) throw new Error(`Search failed (${res.status})`);
-        const data = await res.json();
         const sList = data.songs || [];
         const aList = data.artists || [];
         const pList = data.podcasts || [];
@@ -590,17 +625,16 @@ function AppContent() {
   }, [searchQuery, cacheTracks, saveSearchQuery]);
 
   // Fetch artist details when viewing an artist
-  useEffect(() => {
+useEffect(() => {
     if (activeView.type !== 'artist' || !activeView.id) return;
     let cancelled = false;
     setArtistLoading(true);
     setArtistDetail(null);
 
-    fetch(apiUrl(`/api/artist?id=${encodeURIComponent(activeView.id)}`))
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
+    apiRequest(`/api/artist?id=${encodeURIComponent(activeView.id)}`, {
+      timeoutMs: 8000,
+      ttl: 300000,
+    })
       .then((data) => {
         if (!cancelled) {
           setArtistDetail(data);
@@ -620,26 +654,32 @@ function AppContent() {
   }, [activeView, cacheTracks]);
 
   // Fetch podcast show & episodes when viewing /show/:id
-  const loadPodcastShow = useCallback(async (showId) => {
+const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) => {
     if (!showId) return;
     setPodcastLoading(true);
     setPodcastError(null);
     setPodcastDetail(null);
     try {
-      const res = await fetch(apiUrl(`/api/podcast?id=${encodeURIComponent(showId)}`));
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = await apiRequest(`/api/podcast?id=${encodeURIComponent(showId)}`, {
+        timeoutMs: 8000,
+        ttl: 300000,
+      });
+      if (isCancelled()) return;
       setPodcastDetail(data);
     } catch (err) {
-      setPodcastError(err.message || 'Unable to load podcast feed');
+      if (!isCancelled()) setPodcastError(err.message || 'Unable to load podcast feed');
     } finally {
-      setPodcastLoading(false);
+      if (!isCancelled()) setPodcastLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (activeView.type !== 'show' || !activeView.id) return;
-    loadPodcastShow(activeView.id);
+    let cancelled = false;
+    loadPodcastShow(activeView.id, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [activeView.type, activeView.id, loadPodcastShow]);
 
   // Sync HTML5 <audio> volume, mute, and podcast playback rate
@@ -1244,19 +1284,24 @@ function AppContent() {
     );
     showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
 
-    if (user?.id) {
+if (user?.id) {
       setSyncStatus('syncing');
-      const op = currentlyLiked
-        ? removeLikedSong(user.id, id)
-        : addLikedSong(user.id, songObj || { id, title: 'Unknown Track' });
-      op.then(() => {
-        setSyncStatus('synced');
-        setSyncError(null);
-      }).catch((err) => {
-        setLikedIds(previousLikedIds);
-        setSyncStatus('error');
-        setSyncError(formatSyncError(err));
-      });
+      runOptimisticMutation({
+        applyOptimistic: () => {},
+        persist: () =>
+          currentlyLiked
+            ? removeLikedSong(user.id, id)
+            : addLikedSong(user.id, songObj || { id, title: 'Unknown Track' }),
+        rollback: () => setLikedIds(previousLikedIds),
+        onSuccess: () => {
+          setSyncStatus('synced');
+          setSyncError(null);
+        },
+        onError: (err) => {
+          setSyncStatus('error');
+          setSyncError(formatSyncError(err));
+        },
+      }).catch(() => {});
     }
   };
 
@@ -1304,11 +1349,13 @@ function AppContent() {
     }
   };
 
-  const handleAddToPlaylist = (playlistId, songOrId) => {
+const handleAddToPlaylist = (playlistId, songOrId) => {
     const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
     const songId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
     if (!songId) return;
     if (songObj) cacheTracks([songObj]);
+    const playlist = playlists.find((pl) => pl.id === playlistId);
+    const position = playlist?.songIds?.length || 0;
     const previousPlaylists = playlists;
     setPlaylists((prev) =>
       prev.map((pl) =>
@@ -1321,20 +1368,26 @@ function AppContent() {
 
     if (user?.id) {
       setSyncStatus('syncing');
-      addSongToCloudPlaylist(
-        user.id,
-        playlistId,
-        songObj || { id: songId, title: 'Unknown Track' }
-      )
-        .then(() => {
+      runOptimisticMutation({
+        applyOptimistic: () => {},
+        persist: () =>
+          addSongToCloudPlaylist(
+            user.id,
+            playlistId,
+            songObj || { id: songId, title: 'Unknown Track' },
+            position
+          ),
+        rollback: () => setPlaylists(previousPlaylists),
+        onSuccess: () => {
           setSyncStatus('synced');
           setSyncError(null);
-        })
-        .catch((err) => {
+        },
+        onError: (err) => {
           setPlaylists(previousPlaylists);
           setSyncStatus('error');
           setSyncError(formatSyncError(err));
-        });
+        },
+      }).catch(() => {});
     }
   };
 
@@ -1347,64 +1400,118 @@ function AppContent() {
           : pl
       )
     );
-    showToast('Removed track from playlist');
+    const targetPlaylist = playlists.find((pl) => pl.id === playlistId);
+    const removedIdx = targetPlaylist ? targetPlaylist.songIds.indexOf(songId) : -1;
+    const removedSong = trackMap[songId];
+    showToast('Removed track from playlist', {
+      actionLabel: 'Undo',
+      duration: 5000,
+      onAction: () => {
+        setPlaylists((prev) =>
+          prev.map((pl) => {
+            if (pl.id !== playlistId || pl.songIds.includes(songId)) return pl;
+            const nextIds = [...pl.songIds];
+            const insertAt = removedIdx >= 0 ? Math.min(removedIdx, nextIds.length) : nextIds.length;
+            nextIds.splice(insertAt, 0, songId);
+            return { ...pl, songIds: nextIds };
+          })
+        );
+        if (user?.id && removedSong) {
+          addSongToCloudPlaylist(user.id, playlistId, removedSong, Math.max(0, removedIdx)).catch(() => {});
+        }
+      },
+    });
 
     if (user?.id) {
       setSyncStatus('syncing');
-      removeSongFromCloudPlaylist(user.id, playlistId, songId)
-        .then(() => {
+      runOptimisticMutation({
+        applyOptimistic: () => {},
+        persist: () => removeSongFromCloudPlaylist(user.id, playlistId, songId),
+        rollback: () => setPlaylists(previousPlaylists),
+        onSuccess: () => {
           setSyncStatus('synced');
           setSyncError(null);
-        })
-        .catch((err) => {
+        },
+        onError: (err) => {
           setPlaylists(previousPlaylists);
           setSyncStatus('error');
           setSyncError(formatSyncError(err));
-        });
+        },
+      }).catch(() => {});
     }
   };
 
   const handleUpdatePlaylist = (playlistId, updates) => {
+    const previousPlaylists = playlists;
     setPlaylists((prev) =>
       prev.map((pl) => (pl.id === playlistId ? { ...pl, ...updates } : pl))
     );
     showToast('Playlist updated');
+
+    if (!user?.id) return;
+    setSyncStatus('syncing');
+    runOptimisticMutation({
+      applyOptimistic: () => {},
+      persist: () => updateCloudPlaylist(user.id, playlistId, updates),
+      rollback: () => setPlaylists(previousPlaylists),
+      onSuccess: () => {
+        setSyncStatus('synced');
+        setSyncError(null);
+      },
+      onError: (err) => {
+        setPlaylists(previousPlaylists);
+        setSyncStatus('error');
+        setSyncError(formatSyncError(err));
+      },
+    }).catch(() => {});
   };
 
   const handleReorderPlaylistTrack = (playlistId, fromIdx, toIdx) => {
+    const playlist = playlists.find((pl) => pl.id === playlistId);
+    if (!playlist) return;
+    const nextIds = moveItem(playlist.songIds, fromIdx, toIdx);
+    if (nextIds === playlist.songIds) return;
+
+    const previousPlaylists = playlists;
     setPlaylists((prev) =>
-      prev.map((pl) => {
-        if (pl.id !== playlistId) return pl;
-        const nextIds = [...pl.songIds];
-        if (
-          fromIdx < 0 ||
-          toIdx < 0 ||
-          fromIdx >= nextIds.length ||
-          toIdx >= nextIds.length
-        ) {
-          return pl;
-        }
-        const [moved] = nextIds.splice(fromIdx, 1);
-        nextIds.splice(toIdx, 0, moved);
-        return { ...pl, songIds: nextIds };
-      })
+      prev.map((pl) =>
+        pl.id === playlistId ? { ...pl, songIds: nextIds } : pl
+      )
     );
+    showToast('Playlist reordered');
+
+    if (!user?.id) return;
+    setSyncStatus('syncing');
+    runOptimisticMutation({
+      applyOptimistic: () => {},
+      persist: () => reorderCloudPlaylistSongs(user.id, playlistId, nextIds, trackMap),
+      rollback: () => setPlaylists(previousPlaylists),
+      onSuccess: () => {
+        setSyncStatus('synced');
+        setSyncError(null);
+      },
+      onError: (err) => {
+        setPlaylists(previousPlaylists);
+        setSyncStatus('error');
+        setSyncError(formatSyncError(err));
+      },
+    }).catch(() => {});
   };
 
   const handleToggleFollowArtist = (artist) => {
     if (!artist?.id) return;
-    setFollowedArtistIds((prev) => {
+setFollowedArtistIds((prev) => {
       const exists = prev.includes(artist.id);
-      showToast(exists ? `Unfollowed ${artist.name}` : `Following ${artist.name}`);
+      showToast(exists ? `Unfollowed ${artist.name} on this device` : `Following ${artist.name} on this device`);
       return exists ? prev.filter((id) => id !== artist.id) : [artist.id, ...prev];
     });
   };
 
   const handleToggleSaveEpisode = (episode) => {
     if (!episode?.id) return;
-    setSavedEpisodes((prev) => {
+setSavedEpisodes((prev) => {
       const exists = prev.some((e) => e.id === episode.id);
-      showToast(exists ? 'Removed from Your Episodes' : 'Saved to Your Episodes');
+      showToast(exists ? 'Removed from Your Episodes on this device' : 'Saved to Your Episodes on this device');
       return exists ? prev.filter((e) => e.id !== episode.id) : [episode, ...prev];
     });
   };
@@ -1473,7 +1580,7 @@ function AppContent() {
       if (typeof window !== 'undefined') {
         window.history.pushState(target, '', viewToPath(target));
       }
-      return { ...prev, index: nextIndex };
+      return { ...prev, index: nextIndex, dir: 'back' };
     });
   }, []);
 
@@ -1488,7 +1595,7 @@ function AppContent() {
       if (typeof window !== 'undefined') {
         window.history.pushState(target, '', viewToPath(target));
       }
-      return { ...prev, index: nextIndex };
+      return { ...prev, index: nextIndex, dir: 'forward' };
     });
   }, []);
 
@@ -1504,8 +1611,37 @@ function AppContent() {
     document.documentElement.setAttribute('data-theme', prefs.theme);
   };
 
-  return (
+return (
     <div className="h-dvh w-full max-w-full bg-[#121212] text-white flex flex-col overflow-hidden overflow-x-clip">
+      <div className="sr-only" aria-live="polite">
+        {authAnnouncement}
+      </div>
+
+      {syncError && (
+        <div
+          role="status"
+          className="z-30 flex items-center gap-2 bg-[#2A1A1A] border-b border-[#FF4D4D]/40 px-4 py-2 text-xs text-white"
+        >
+          <AlertCircle className="w-4 h-4 text-[#FF4D4D] shrink-0" />
+          <span className="flex-1 break-words">{syncError}</span>
+          <button
+            type="button"
+            onClick={retrySync}
+            className="font-semibold text-[#1ED760] hover:underline cursor-pointer"
+          >
+            Retry sync
+          </button>
+          <button
+            type="button"
+            onClick={() => setSyncError(null)}
+            aria-label="Dismiss sync error"
+            className="p-1 rounded-full hover:bg-white/10 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Hidden Audio-Only HTML5 Element */}
       <audio
         ref={audioRef}
@@ -1692,7 +1828,16 @@ function AppContent() {
               </div>
             )}
 
-            <div className="flex-1">
+            <div
+              key={`${activeView.type}-${activeView.id || ''}-${activeView.slug || ''}-${activeView.page || ''}`}
+              className={`flex-1 ${
+                navHistory.dir === 'back'
+                  ? 'view-slide-back'
+                  : navHistory.dir === 'forward'
+                    ? 'view-slide-forward'
+                    : ''
+              }`}
+            >
               {activeView.type === 'notfound' ? (
                 <NotFound onNavigate={handleNavigate} />
               ) : (
@@ -1792,13 +1937,26 @@ function AppContent() {
         />
       </div>
 
-      {/* Subtle Action Toast (Add to Queue / Play Next) */}
+      {/* Subtle Action Toast (Add to Queue / Play Next / 5s Undo) */}
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-[148px] md:bottom-[104px] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1ED760] text-[#000000] text-xs font-bold animate-fade-in"
+          className="fixed bottom-[148px] md:bottom-[104px] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1ED760] text-[#000000] text-xs font-bold flex items-center gap-3 shadow-lg animate-fade-in"
         >
-          {toastMsg}
+          <span>{typeof toastMsg === 'string' ? toastMsg : toastMsg.text}</span>
+          {typeof toastMsg === 'object' && toastMsg.actionLabel && (
+            <button
+              type="button"
+              onClick={() => {
+                toastMsg.onAction?.();
+                setToastMsg(null);
+                if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+              }}
+              className="px-2.5 py-0.5 rounded-full bg-[#000000] text-[#1ED760] text-[11px] font-extrabold hover:opacity-90 cursor-pointer btn-press btn-focus"
+            >
+              {toastMsg.actionLabel}
+            </button>
+          )}
         </div>
       )}
 
@@ -1902,9 +2060,10 @@ function AppContent() {
         onCreate={handleCreatePlaylist}
       />
 
-      <AuthModal
+<AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={handleAuthenticated}
       />
 
       <QueuePanel

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import ActionButton from './ActionButton';
 
 const ACCENTS = ['#1ED760', '#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf'];
 
@@ -97,20 +98,25 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button
+          <div className="flex items-start justify-end gap-2.5 pt-2">
+            <ActionButton
               type="button"
+              variant="ghost"
+              fullWidth={false}
               onClick={onClose}
-              className="px-4 py-2 rounded-full text-sm font-semibold text-[#B3B3B3] hover:text-white cursor-pointer btn-lift btn-press btn-focus"
+              className="h-[42px] px-4"
             >
               Cancel
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
               type="submit"
-              className="px-6 py-2 rounded-full text-sm font-bold bg-[#1ED760] hover:bg-[#1ED760] text-black transition-colors cursor-pointer btn-lift btn-press btn-focus"
+              fullWidth={false}
+              disabled={!name.trim()}
+              disabledReason={!name.trim() ? 'Enter a playlist name' : undefined}
+              className="h-[42px] px-6"
             >
               Create
-            </button>
+            </ActionButton>
           </div>
         </form>
       </div>

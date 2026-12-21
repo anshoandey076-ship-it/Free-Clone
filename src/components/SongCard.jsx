@@ -1,7 +1,8 @@
 import React from 'react';
-import { Play, Pause, Heart, Loader2 } from 'lucide-react';
+import { Play, Pause, Loader2 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import SongContextMenu from './SongContextMenu';
+import { LiquidHeartButton, SpotlightCard } from './MotionPrimitives';
 
 export default function SongCard({
   song,
@@ -18,7 +19,8 @@ export default function SongCard({
   onPlayNext,
 }) {
   return (
-    <div
+    <SpotlightCard
+      tilt
       onClick={() => onPlayToggle(song)}
       className={`group relative rounded-md p-3 transition-colors duration-200 cursor-pointer ${
         isCurrent
@@ -119,29 +121,24 @@ export default function SongCard({
       </div>
 
       {/* Card Footer Quick Actions */}
-      <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[#7C7C7C]/20">
-        <span className="chip min-w-0 overflow-hidden whitespace-nowrap text-ellipsis block flex-1 max-w-[96px]">
+      <div className="flex items-center justify-between gap-1 mt-2.5 pt-2 border-t border-[#7C7C7C]/20">
+        <span className="chip min-w-0 overflow-hidden whitespace-nowrap text-ellipsis block flex-1 !px-2 !py-0.5 text-[11px]">
           {song.album && song.album !== 'Single' ? song.album : song.genre || 'Audio'}
         </span>
 
         <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            type="button"
+          <LiquidHeartButton
+            active={isLiked}
             onClick={(e) => {
               e.stopPropagation();
               onToggleLike(song);
             }}
-            aria-label={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
-            className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
-          >
-            <Heart
-              className={`w-4 h-4 transition-transform active:scale-125 ${
-                isLiked
-                  ? 'text-[#1ED760] fill-[#1ED760]'
-                  : 'text-[#B3B3B3] hover:text-white'
-              }`}
-            />
-          </button>
+            activeLabel="Remove from Liked Songs"
+            inactiveLabel="Add to Liked Songs"
+            className={`p-1.5 rounded-full hover:bg-white/10 cursor-pointer btn-lift btn-focus ${
+              isLiked ? 'text-[#1ED760]' : 'text-[#B3B3B3] hover:text-white'
+            }`}
+          />
 
           <SongContextMenu
             song={song}
@@ -155,7 +152,7 @@ export default function SongCard({
           />
         </div>
       </div>
-    </div>
+    </SpotlightCard>
   );
 }
 

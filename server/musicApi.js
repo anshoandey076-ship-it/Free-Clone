@@ -650,7 +650,7 @@ async function proxyStreamAudio(req, res, videoId) {
   const contentType = upstream.headers.get('content-type');
   res.setHeader('Content-Type', contentType || 'audio/mp4');
   res.setHeader('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   for (const h of ['content-length', 'content-range']) {
     const v = upstream.headers.get(h);
     if (v) res.setHeader(h, v);
@@ -680,7 +680,7 @@ async function serveAudioFile(req, res, videoId) {
   applyCorsHeaders(res);
   res.setHeader('Content-Type', 'audio/mp4');
   res.setHeader('Accept-Ranges', 'bytes');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
   if (rangeHeader) {
     const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
@@ -706,6 +706,53 @@ async function serveAudioFile(req, res, videoId) {
   const stream = fs.createReadStream(filePath);
   req.on('close', () => stream.destroy());
   return stream.pipe(res);
+}
+
+const readCache = new Map();
+const readInflight = new Map();
+const READ_CACHE_TTL = {
+  '/api/home': 30 * 1000,
+  '/api/search': 30 * 1000,
+  '/api/artist': 60 * 1000,
+  '/api/podcast': 60 * 1000,
+  '/api/podcasts': 60 * 1000,
+};
+
+function readCacheTtl(pathname) {
+  return READ_CACHE_TTL[pathname] || 0;
+}
+
+async function cachedRead(key, ttl, builder) {
+  const cached = readCache.get(key);
+  if (cached && Date.now() < cached.expiry) return cached.data;
+  if (readInflight.has(key)) return readInflight.get(key);
+
+  const promise = (async () => {
+    try {
+      const data = await builder();
+      readCache.set(key, { data, expiry: Date.now() + ttl });
+      return data;
+    } catch (error) {
+      readCache.delete(key);
+      throw error;
+    }
+  })();
+
+  readInflight.set(key, promise);
+  try {
+    return await promise;
+  } finally {
+    if (readInflight.get(key) === promise) readInflight.delete(key);
+  }
+}
+
+function setReadCacheHeaders(res, pathname) {
+  const ttl = readCacheTtl(pathname);
+  const maxAge = Math.max(1, Math.round(ttl / 1000));
+  res.setHeader(
+    'Cache-Control',
+    `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=60`
+  );
 }
 
 export function createMusicApiMiddleware() {
@@ -743,57 +790,75 @@ export function createMusicApiMiddleware() {
 
     try {
       if (pathname === '/api/home') {
-        const [homeRes, podRes] = await Promise.allSettled([
-          getHomeData(),
-          getPopularPodcasts(),
-        ]);
-        if (homeRes.status === 'rejected') {
-          throw homeRes.reason;
-        }
-        return sendJson(res, 200, {
-          ...homeRes.value,
-          popularPodcasts: podRes.status === 'fulfilled' ? podRes.value : [],
+        const data = await cachedRead(`home:${reqUrl.search}`, readCacheTtl(pathname), async () => {
+          const [homeRes, podRes] = await Promise.allSettled([
+            getHomeData(),
+            getPopularPodcasts(),
+          ]);
+          if (homeRes.status === 'rejected') {
+            throw homeRes.reason;
+          }
+          return {
+            ...homeRes.value,
+            popularPodcasts: podRes.status === 'fulfilled' ? podRes.value : [],
+          };
         });
+        setReadCacheHeaders(res, pathname);
+        return sendJson(res, 200, data);
       }
 
       if (pathname === '/api/podcasts') {
         const q = reqUrl.searchParams.get('q') || '';
-        const podcasts = q ? await searchPodcasts(q) : await getPopularPodcasts();
-        return sendJson(res, 200, { podcasts });
+        const data = await cachedRead(`podcasts:${q}`, readCacheTtl(pathname), async () =>
+          q ? await searchPodcasts(q) : await getPopularPodcasts()
+        );
+        setReadCacheHeaders(res, pathname);
+        return sendJson(res, 200, { podcasts: data });
       }
 
       if (pathname === '/api/podcast') {
         const id = reqUrl.searchParams.get('id');
         if (!id) return sendJson(res, 400, { error: 'Missing podcast id' });
-        const data = await getPodcastDetails(id);
+        const data = await cachedRead(`podcast:${id}`, readCacheTtl(pathname), () =>
+          getPodcastDetails(id)
+        );
+        setReadCacheHeaders(res, pathname);
         return sendJson(res, 200, data);
       }
 
       if (pathname === '/api/search') {
         const q = reqUrl.searchParams.get('q') || '';
-        const [musicRes, podRes] = await Promise.allSettled([
-          searchMusic(q),
-          searchPodcasts(q),
-        ]);
-        if (musicRes.status === 'rejected') {
-          throw musicRes.reason;
-        }
-        return sendJson(res, 200, {
-          ...musicRes.value,
-          podcasts: podRes.status === 'fulfilled' ? podRes.value : [],
+        const data = await cachedRead(`search:${q}`, readCacheTtl(pathname), async () => {
+          const [musicRes, podRes] = await Promise.allSettled([
+            searchMusic(q),
+            searchPodcasts(q),
+          ]);
+          if (musicRes.status === 'rejected') {
+            throw musicRes.reason;
+          }
+          return {
+            ...musicRes.value,
+            podcasts: podRes.status === 'fulfilled' ? podRes.value : [],
+          };
         });
+        setReadCacheHeaders(res, pathname);
+        return sendJson(res, 200, data);
       }
 
       if (pathname === '/api/artist') {
         const id = reqUrl.searchParams.get('id');
         if (!id) return sendJson(res, 400, { error: 'Missing artist id' });
-        const data = await getArtistDetails(id);
+        const data = await cachedRead(`artist:${id}`, readCacheTtl(pathname), () =>
+          getArtistDetails(id)
+        );
+        setReadCacheHeaders(res, pathname);
         return sendJson(res, 200, data);
       }
 
       if (pathname === '/api/audio-info') {
         const id = reqUrl.searchParams.get('id');
         if (!id) return sendJson(res, 400, { error: 'Missing video id' });
+        res.setHeader('Cache-Control', 'no-store');
         // Fast path: resolve a playable upstream URL only (seconds), instead of
         // blocking on a full ffmpeg download+extract of the track (tens of
         // seconds) before the player can even start.
@@ -824,6 +889,8 @@ export function createMusicApiMiddleware() {
           res.statusCode = 400;
           return res.end('Missing video id');
         }
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.setHeader('Accept-Ranges', 'bytes');
 
         // Preferred: proxy the upstream stream directly so playback starts
         // immediately. Fall back to the extracted cached file if needed.

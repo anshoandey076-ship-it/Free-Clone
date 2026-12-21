@@ -28,6 +28,9 @@ import {
 } from 'lucide-react';
 import SongCard from './SongCard';
 import ArtistCard from './ArtistCard';
+import HoldConfirm from './HoldConfirm';
+import { CountUpNumber, SpotlightCard, ScrollRevealSection } from './MotionPrimitives';
+import { GlidePillNav } from './GlideTabs';
 import ShowCard from './ShowCard';
 import TrackRow from './TrackRow';
 import PodcastShowView from './PodcastShowView';
@@ -318,31 +321,12 @@ export default function MainContent({
         {searchError && <ErrorCard message={`Search error: ${searchError}`} />}
 
         {/* Instant Search Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {filterPills.map((pill) => {
-            const Icon = pill.icon;
-            const active = searchFilter === pill.id;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setSearchFilter(pill.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer btn-lift btn-press btn-focus ${
-                  active
-                    ? 'bg-white text-[#000000]'
-                    : 'bg-[#242424] text-white hover:bg-[#242424]/80'
-                }`}
-              >
-                <Icon
-                  className={`w-3.5 h-3.5 ${
-                    active ? 'text-[#000000]' : 'text-[#B3B3B3]'
-                  }`}
-                />
-                <span>{pill.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <GlidePillNav
+          tabs={filterPills}
+          value={searchFilter}
+          onChange={setSearchFilter}
+          ariaLabel="Search result filters"
+        />
 
         {showPlaylists && matchingPlaylists.length > 0 && (
           <section>
@@ -391,6 +375,10 @@ export default function MainContent({
                     <img
                       src={song.cover}
                       alt={name}
+                      width={300}
+                      height={300}
+                      loading="lazy"
+                      decoding="async"
                       onError={(e) => {
                         if (!e.currentTarget.dataset.fallback) {
                           e.currentTarget.dataset.fallback = '1';
@@ -445,6 +433,10 @@ export default function MainContent({
                       <img
                         src={topSong.cover}
                         alt={topSong.title}
+                        width={96}
+                        height={96}
+                        loading="eager"
+                        decoding="async"
                         onError={(e) => {
                           if (!e.currentTarget.dataset.fallback) {
                             e.currentTarget.dataset.fallback = '1';
@@ -732,7 +724,7 @@ export default function MainContent({
                 >
                   <div className="w-14 h-14 rounded-sm overflow-hidden bg-[#121212] shrink-0">
                     {ep.cover ? (
-                      <img src={ep.cover} alt="" className="w-full h-full object-cover" />
+                      <img src={ep.cover} alt="" width={56} height={56} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-[#B3B3B3]">
                         <Podcast className="w-5 h-5" />
@@ -1009,17 +1001,20 @@ export default function MainContent({
                   <span>Edit</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
+              <HoldConfirm
+                holdMs={850}
+                onConfirm={() => {
                   onDeletePlaylist(playlist.id);
                   onNavigate({ type: 'library' });
                 }}
-                className="btn-secondary h-[40px] px-5 border-[#7C7C7C]/50 hover:border-[#FF4D4D] hover:text-[#FF4D4D] btn-lift btn-press btn-focus"
+                ariaLabel={`Hold to delete playlist ${playlist.name}`}
+                className="w-auto h-[40px] px-5 border-[#7C7C7C]/50 hover:border-[#FF4D4D] hover:text-[#FF4D4D] inline-flex items-center gap-2"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </button>
+                <span className="inline-flex items-center gap-2">
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hold to Delete</span>
+                </span>
+              </HoldConfirm>
             </div>
 
             {baseSongs.length > 0 && (
@@ -1174,6 +1169,10 @@ export default function MainContent({
               <img
                 src={artist.avatar}
                 alt={artist.name}
+                width={144}
+                height={144}
+                loading="eager"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover shrink-0 bg-[#242424]"
               />
@@ -1361,6 +1360,10 @@ export default function MainContent({
                       src={previewSong.cover}
                       alt=""
                       aria-hidden="true"
+                      width={64}
+                      height={64}
+                      loading="lazy"
+                      decoding="async"
                       className="w-16 h-16 sm:w-20 sm:h-20 rounded-md object-cover absolute -bottom-2 -right-2 rotate-[12deg] group-hover:rotate-[6deg] transition-transform duration-300"
                     />
                   ) : (
@@ -1446,25 +1449,12 @@ export default function MainContent({
         </div>
 
         {/* Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
-          {homeFilterTabs.map((tab) => {
-            const active = homeFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setHomeFilter(tab.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer btn-lift btn-press btn-focus ${
-                  active
-                    ? 'bg-white text-[#000000]'
-                    : 'bg-[#242424] text-white hover:bg-[#242424]/80'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <GlidePillNav
+          tabs={homeFilterTabs}
+          value={homeFilter}
+          onChange={setHomeFilter}
+          ariaLabel="Home feed filters"
+        />
 
         {/* Featured #1 Trending Spotlight (flat tonal elevation per DESIGN.md) */}
         {showHomeMusic && featuredSong && (
@@ -1476,6 +1466,10 @@ export default function MainContent({
               <img
                 src={featuredSong.cover}
                 alt={featuredSong.title}
+                width={128}
+                height={128}
+                loading="eager"
+                decoding="async"
                 onError={(e) => {
                   if (!e.currentTarget.dataset.fallback) {
                     e.currentTarget.dataset.fallback = '1';
@@ -1603,6 +1597,10 @@ export default function MainContent({
                   <img
                     src={song.cover}
                     alt={song.title}
+                    width={56}
+                    height={56}
+                    loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       if (!e.currentTarget.dataset.fallback) {
                         e.currentTarget.dataset.fallback = '1';
@@ -1724,87 +1722,91 @@ export default function MainContent({
 
       {/* Popular Artists */}
       {showHomeArtists && (
-        <section>
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <h2 className="text-headline-display font-spotify-title text-white">
-              Popular artists
-            </h2>
-            {popularArtists.length > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ type: 'section', slug: 'popular-artists' })
-                }
-                className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
-              >
-                Show all
-              </button>
-            )}
-          </div>
+        <ScrollRevealSection>
+          <section>
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2 className="text-headline-display font-spotify-title text-white">
+                Popular artists
+              </h2>
+              {popularArtists.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate({ type: 'section', slug: 'popular-artists' })
+                  }
+                  className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
+                >
+                  Show all
+                </button>
+              )}
+            </div>
 
-          {homeLoading && popularArtists.length === 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="rounded-md p-4 bg-[#1C1C1C]">
-                  <div className="aspect-square w-full rounded-full skeleton-shimmer mb-3" />
-                  <div className="h-3.5 skeleton-shimmer rounded-sm w-3/4 mb-1.5" />
-                  <div className="h-3 skeleton-shimmer rounded-sm w-1/2" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
-              {popularArtists.slice(0, 6).map((artist) => (
-                <ArtistCard
-                  key={artist.id}
-                  artist={artist}
-                  onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
-                  onPlayArtist={onPlayArtist}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+            {homeLoading && popularArtists.length === 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="rounded-md p-4 bg-[#1C1C1C]">
+                    <div className="aspect-square w-full rounded-full skeleton-shimmer mb-3" />
+                    <div className="h-3.5 skeleton-shimmer rounded-sm w-3/4 mb-1.5" />
+                    <div className="h-3 skeleton-shimmer rounded-sm w-1/2" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+                {popularArtists.slice(0, 6).map((artist) => (
+                  <ArtistCard
+                    key={artist.id}
+                    artist={artist}
+                    onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                    onPlayArtist={onPlayArtist}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </ScrollRevealSection>
       )}
 
       {/* Popular Podcasts */}
       {showHomePodcasts && (popularPodcasts.length > 0 || homeLoading) && (
-        <section className="pb-2">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <h2 className="text-headline-display font-spotify-title text-white">
-              Popular podcasts
-            </h2>
-            {popularPodcasts.length > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ type: 'section', slug: 'popular-podcasts' })
-                }
-                className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
-              >
-                Show all
-              </button>
-            )}
-          </div>
-
-          {homeLoading && popularPodcasts.length === 0 ? (
-            <SongSkeletonGrid count={5} />
-          ) : (
-            <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
-              {popularPodcasts.map((show) => (
-                <div
-                  key={show.id}
-                  className="w-[172px] sm:w-[192px] shrink-0 snap-start"
+        <ScrollRevealSection>
+          <section className="pb-6">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2 className="text-headline-display font-spotify-title text-white">
+                Popular podcasts
+              </h2>
+              {popularPodcasts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate({ type: 'section', slug: 'popular-podcasts' })
+                  }
+                  className="btn-tertiary h-8 px-3 text-label-sm font-label btn-lift btn-press btn-focus"
                 >
-                  <ShowCard
-                    show={show}
-                    onSelectShow={(id) => onNavigate({ type: 'show', id })}
-                  />
-                </div>
-              ))}
+                  Show all
+                </button>
+              )}
             </div>
-          )}
-        </section>
+
+            {homeLoading && popularPodcasts.length === 0 ? (
+              <SongSkeletonGrid count={5} />
+            ) : (
+              <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
+                {popularPodcasts.map((show) => (
+                  <div
+                    key={show.id}
+                    className="w-[172px] sm:w-[192px] shrink-0 snap-start"
+                  >
+                    <ShowCard
+                      show={show}
+                      onSelectShow={(id) => onNavigate({ type: 'show', id })}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </ScrollRevealSection>
       )}
     </div>
   );
