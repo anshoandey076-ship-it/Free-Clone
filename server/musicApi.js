@@ -27,9 +27,9 @@ let homeCache = { data: null, expiresAt: 0 };
 const metaCache = new Map();
 const inFlightExtractions = new Map();
 // Resolved upstream stream URLs (videoId -> {url,duration,title,source,expiresAt}).
-// YouTube signed URLs stay valid for hours; 15 min is safely inside that.
+// YouTube signed URLs stay valid for hours; 20 min is safely inside that.
 const streamCandidateCache = new Map();
-const STREAM_CANDIDATE_TTL_MS = 15 * 60 * 1000;
+const STREAM_CANDIDATE_TTL_MS = 20 * 60 * 1000;
 
 const HOME_TTL_MS = 10 * 60 * 1000;
 const AUDIO_CACHE_DIR = path.join(os.tmpdir(), 'catalyst-audio-cache');
@@ -858,17 +858,19 @@ export function createMusicApiMiddleware() {
       if (pathname === '/api/audio-info') {
         const id = reqUrl.searchParams.get('id');
         if (!id) return sendJson(res, 400, { error: 'Missing video id' });
+        const songId = sanitizeId(id);
         res.setHeader('Cache-Control', 'no-store');
-        // Fast path: resolve a playable upstream URL only (seconds), instead of
-        // blocking on a full ffmpeg download+extract of the track (tens of
-        // seconds) before the player can even start.
+        // Fast path: return the direct upstream audio stream URL (cached
+        // in-memory by songId) so the browser streams directly without
+        // proxying heavy audio bytes through this server.
         try {
-          const candidate = await resolveStreamCandidate(sanitizeId(id));
+          const candidate = await resolveStreamCandidate(songId);
           return sendJson(res, 200, {
             id,
             duration: candidate.duration || 0,
             mimeType: 'audio/mp4',
-            streamUrl: `/api/audio?id=${encodeURIComponent(id)}`,
+            streamUrl: candidate.url,
+            direct: true,
           });
         } catch (resolveErr) {
           // Fall back to the extracted-file path, which has its own yt-dlp pipe.
@@ -879,6 +881,7 @@ export function createMusicApiMiddleware() {
             duration: audio.duration,
             mimeType: 'audio/mp4',
             streamUrl: `/api/audio?id=${encodeURIComponent(id)}`,
+            direct: false,
           });
         }
       }

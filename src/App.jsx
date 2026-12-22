@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import { INITIAL_PLAYLISTS } from './data/musicData';
 import { supabase } from './lib/supabase';
-import { apiUrl, apiRequest } from './lib/api';
+import { apiUrl, apiRequest, COLD_START_TIMEOUT_MS, fetchAudioInfo, fallbackAudioUrl } from './lib/api';
 import {
   fetchUserLibrary,
   mergeGuestDataIntoCloud,
@@ -186,6 +186,7 @@ const [syncError, setSyncError] = useState(null);
   const audioRef = useRef(null);
   const playRequestIdRef = useRef(0);
   const playbackWatchdogRef = useRef(null);
+  const playbackAttemptRef = useRef(null);
   const lastMediaPosSyncRef = useRef(0);
   const lastEpisodeSaveRef = useRef(0);
 
@@ -527,12 +528,10 @@ if (event === 'SIGNED_OUT') {
   const loadHome = useCallback(async () => {
     if (!hasHomeDataRef.current) setHomeLoading(true);
     setHomeError(null);
-const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
       const data = await apiRequest('/api/home', {
-        signal: controller.signal,
-        timeoutMs: 8000,
+        timeoutMs: COLD_START_TIMEOUT_MS,
+        retries: 1,
         ttl: 300000,
       });
       const tSongs = data.trendingSongs || [];
@@ -566,7 +565,6 @@ const controller = new AbortController();
         );
       }
     } finally {
-      window.clearTimeout(timer);
       setHomeLoading(false);
     }
   }, [cacheTracks]);
@@ -710,66 +708,38 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
       setDuration(song.duration || 0);
       audio.pause();
 
-      // 10s playback watchdog: if audio hasn't actually started by then, stop
-      // spinning, surface a retryable error, and let the user skip/retry.
-      if (playbackWatchdogRef.current) clearTimeout(playbackWatchdogRef.current);
-      playbackWatchdogRef.current = window.setTimeout(() => {
-        if (reqId !== playRequestIdRef.current) return;
-        const el = audioRef.current;
-        const started = el && !el.paused && el.readyState >= 3;
-        if (started) return;
-        try {
-          el?.pause();
-          el?.removeAttribute('src');
-          el?.load();
-        } catch {}
-        setIsPlaying(false);
-        setIsLoadingAudio(false);
-        setAudioError(
-          'Audio took too long to start (10s). Check your connection, then tap Retry or play the next track.'
-        );
-      }, 10000);
+      if (playbackWatchdogRef.current) {
+        clearTimeout(playbackWatchdogRef.current);
+        playbackWatchdogRef.current = null;
+      }
 
-      try {
-        let streamTarget = '';
-        if (song.type === 'episode' && song.streamUrl) {
-          streamTarget = song.streamUrl;
-        } else {
-          const infoRes = await fetch(
-            apiUrl(`/api/audio-info?id=${encodeURIComponent(song.id)}`),
-            {
-              signal:
-                typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-                  ? AbortSignal.timeout(8000)
-                  : undefined,
-            }
+      const startPlaybackWatchdog = () => {
+        if (playbackWatchdogRef.current) clearTimeout(playbackWatchdogRef.current);
+        playbackWatchdogRef.current = window.setTimeout(() => {
+          if (reqId !== playRequestIdRef.current) return;
+          const attempt = playbackAttemptRef.current;
+          if (attempt?.reqId === reqId && attempt.isDirect && !attempt.fellBack && attempt.awaitingPlay) {
+            return;
+          }
+          const el = audioRef.current;
+          const started = el && !el.paused && el.readyState >= 3;
+          if (started) return;
+          try {
+            el?.pause();
+            el?.removeAttribute('src');
+            el?.load();
+          } catch {}
+          setIsPlaying(false);
+          setIsLoadingAudio(false);
+          setAudioError(
+            'Audio took too long to start (10s). Check your connection, then tap Retry or play the next track.'
           );
-          if (reqId !== playRequestIdRef.current) return;
-          if (!infoRes.ok) {
-            let reason = `HTTP ${infoRes.status}`;
-            try {
-              const errBody = await infoRes.json();
-              if (errBody?.error) reason = errBody.error;
-            } catch {
-              const txt = await infoRes.text().catch(() => '');
-              if (txt) reason = txt.slice(0, 180);
-            }
-            throw new Error(`Unable to load audio: ${reason}`);
-          }
-          const info = await infoRes.json();
-          if (reqId !== playRequestIdRef.current) return;
+        }, 10000);
+      };
 
-          if (!info?.streamUrl) {
-            throw new Error('Server did not return a valid audio stream URL.');
-          }
-          if (info.duration > 0) {
-            setDuration(info.duration);
-            cacheTracks([{ ...song, duration: info.duration }]);
-          }
-          streamTarget = apiUrl(info.streamUrl);
-        }
-
-        audio.setAttribute('src', streamTarget);
+      const startAudioElement = async (srcUrl) => {
+        startPlaybackWatchdog();
+        audio.setAttribute('src', srcUrl);
         audio.playbackRate = song.type === 'episode' ? prefs.playbackRate || 1 : 1;
         audio.load();
         if (savedPos > 2) {
@@ -789,6 +759,56 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
             }, 10000)
           ),
         ]);
+      };
+
+      try {
+        let streamTarget = '';
+        let isDirectStream = false;
+        if (song.type === 'episode' && song.streamUrl) {
+          streamTarget = song.streamUrl;
+        } else {
+          const info = await fetchAudioInfo(song.id);
+          if (reqId !== playRequestIdRef.current) return;
+
+          if (!info?.streamUrl) {
+            throw new Error('Server did not return a valid audio stream URL.');
+          }
+          if (info.duration > 0) {
+            setDuration(info.duration);
+            cacheTracks([{ ...song, duration: info.duration }]);
+          }
+          streamTarget = apiUrl(info.streamUrl);
+          isDirectStream = /^https?:\/\//i.test(info.streamUrl) && !info.streamUrl.includes('/api/audio');
+        }
+
+        const attempt = {
+          reqId,
+          song,
+          isDirect: isDirectStream,
+          fellBack: false,
+          awaitingPlay: true,
+        };
+        playbackAttemptRef.current = attempt;
+
+        try {
+          await startAudioElement(streamTarget);
+        } catch (playErr) {
+          if (reqId !== playRequestIdRef.current) return;
+          const proxyUrl = song.type !== 'episode' ? fallbackAudioUrl(song.id) : '';
+          if (attempt.isDirect && !attempt.fellBack && proxyUrl && streamTarget !== proxyUrl) {
+            console.warn('[VibeStream] Direct audio URL failed to play, falling back to /api/audio:', playErr?.message || playErr);
+            attempt.fellBack = true;
+            attempt.isDirect = false;
+            await startAudioElement(proxyUrl);
+          } else {
+            throw playErr;
+          }
+        } finally {
+          if (playbackAttemptRef.current === attempt) {
+            attempt.awaitingPlay = false;
+          }
+        }
+
         if (reqId !== playRequestIdRef.current) return;
         if (playbackWatchdogRef.current) {
           clearTimeout(playbackWatchdogRef.current);
@@ -1724,6 +1744,39 @@ return (
         onError={(e) => {
           const el = e.currentTarget;
           if (!el.getAttribute('src')) return;
+          const attempt = playbackAttemptRef.current;
+          if (
+            attempt &&
+            attempt.reqId === playRequestIdRef.current &&
+            attempt.isDirect &&
+            !attempt.fellBack &&
+            attempt.song?.type !== 'episode'
+          ) {
+            if (attempt.awaitingPlay) {
+              // Let loadAndPlayTrack's catch block handle the fallback cleanly.
+              return;
+            }
+            attempt.fellBack = true;
+            attempt.isDirect = false;
+            const resumeTime = el.currentTime || 0;
+            const proxyUrl = fallbackAudioUrl(attempt.song.id);
+            console.warn('[VibeStream] Direct audio stream errored, falling back to /api/audio');
+            setIsLoadingAudio(true);
+            setAudioError(null);
+            el.setAttribute('src', proxyUrl);
+            el.load();
+            if (resumeTime > 2) {
+              try {
+                el.currentTime = resumeTime;
+              } catch {}
+            }
+            el.play().catch((err) => {
+              setIsLoadingAudio(false);
+              setIsPlaying(false);
+              setAudioError(err?.message || 'Failed to play the audio stream from /api/audio.');
+            });
+            return;
+          }
           const code = el.error?.code;
           const messages = {
             1: 'Audio playback was aborted before completing.',

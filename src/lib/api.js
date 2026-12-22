@@ -39,6 +39,13 @@ function detectDefaultBase() {
 }
 
 export const API_BASE = detectDefaultBase();
+export const COLD_START_TIMEOUT_MS = 25000;
+
+function isRetryableError(err, callerSignal) {
+  if (callerSignal?.aborted) return false;
+  if (err?.status >= 400 && err?.status < 500) return false;
+  return true;
+}
 
 /** Fetch with an AbortSignal.timeout(ms); composes with a caller signal. */
 export function fetchWithTimeout(input, opts = {}, timeoutMs = 8000) {
@@ -122,25 +129,42 @@ function isUncacheableUrl(url) {
 
 function buildRequest({ key, url, method, body, opts, init, ttl, cacheable = true }) {
   const effectiveTimeout = opts.timeoutMs !== undefined ? opts.timeoutMs : 8000;
+  const maxRetries = Math.max(0, Number(opts.retries || 0));
+  const retryDelayMs = opts.retryDelayMs !== undefined ? opts.retryDelayMs : 300;
   const promise = (async () => {
-    const res =
-      effectiveTimeout > 0
-        ? await fetchWithTimeout(url, { ...init, signal: opts.signal }, effectiveTimeout)
-        : await fetch(url, {
-            ...init,
-            ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
-          });
-    if (!res.ok) {
-      const err = new Error(`API ${res.status} for ${url}`);
-      err.status = res.status;
-      throw err;
-    }
-    const data = await res.json();
+    let lastError;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const res =
+          effectiveTimeout > 0
+            ? await fetchWithTimeout(url, { ...init, signal: opts.signal }, effectiveTimeout)
+            : await fetch(url, {
+                ...init,
+                ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+              });
+        if (!res.ok) {
+          const err = new Error(`API ${res.status} for ${url}`);
+          err.status = res.status;
+          throw err;
+        }
+        const data = await res.json();
 
-    if (method === 'GET' && cacheable && ttl > 0) {
-      cache.set(key, { data, expiry: Date.now() + ttl });
+        if (method === 'GET' && cacheable && ttl > 0) {
+          cache.set(key, { data, expiry: Date.now() + ttl });
+        }
+        return data;
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxRetries && isRetryableError(err, opts.signal)) {
+          if (retryDelayMs > 0) {
+            await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+          }
+          continue;
+        }
+        throw lastError;
+      }
     }
-    return data;
+    throw lastError;
   })();
 
 promise.finally(() => {
@@ -220,6 +244,54 @@ export async function apiRequest(input, opts = {}) {
     ttl,
     cacheable: !bypassCache && !skipCache,
   });
+}
+
+export function fallbackAudioUrl(songId) {
+  return apiUrl(`/api/audio?id=${encodeURIComponent(songId)}`);
+}
+
+/**
+ * Fetch resolved audio stream metadata (/api/audio-info) with a 25s timeout
+ * and 1 automatic retry to survive Render cold starts.
+ */
+export async function fetchAudioInfo(
+  songId,
+  { signal, timeoutMs = COLD_START_TIMEOUT_MS, retries = 1, retryDelayMs = 300 } = {}
+) {
+  const url = apiUrl(`/api/audio-info?id=${encodeURIComponent(songId)}`);
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res =
+        timeoutMs > 0
+          ? await fetchWithTimeout(url, { signal }, timeoutMs)
+          : await fetch(url, signal !== undefined ? { signal } : {});
+      if (!res.ok) {
+        let reason = `HTTP ${res.status}`;
+        try {
+          const errBody = await res.json();
+          if (errBody?.error) reason = errBody.error;
+        } catch {
+          const txt = await res.text().catch(() => '');
+          if (txt) reason = txt.slice(0, 180);
+        }
+        const err = new Error(`Unable to load audio: ${reason}`);
+        err.status = res.status;
+        throw err;
+      }
+      return await res.json();
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries && isRetryableError(err, signal)) {
+        if (retryDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        }
+        continue;
+      }
+      throw lastError;
+    }
+  }
+  throw lastError;
 }
 
 export { API_BASE as API_BASE_URL };
