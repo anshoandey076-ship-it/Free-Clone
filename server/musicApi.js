@@ -711,11 +711,11 @@ async function serveAudioFile(req, res, videoId) {
 const readCache = new Map();
 const readInflight = new Map();
 const READ_CACHE_TTL = {
-  '/api/home': 30 * 1000,
-  '/api/search': 30 * 1000,
-  '/api/artist': 60 * 1000,
-  '/api/podcast': 60 * 1000,
-  '/api/podcasts': 60 * 1000,
+  '/api/home': 5 * 60 * 1000,
+  '/api/search': 5 * 60 * 1000,
+  '/api/artist': 5 * 60 * 1000,
+  '/api/podcast': 5 * 60 * 1000,
+  '/api/podcasts': 5 * 60 * 1000,
 };
 
 function readCacheTtl(pathname) {
@@ -827,8 +827,10 @@ export function createMusicApiMiddleware() {
       }
 
       if (pathname === '/api/search') {
-        const q = reqUrl.searchParams.get('q') || '';
-        const data = await cachedRead(`search:${q}`, readCacheTtl(pathname), async () => {
+        const rawQ = reqUrl.searchParams.get('q') || '';
+        const q = rawQ.trim();
+        const cacheKey = `search:${q.toLowerCase()}`;
+        const data = await cachedRead(cacheKey, readCacheTtl(pathname), async () => {
           const [musicRes, podRes] = await Promise.allSettled([
             searchMusic(q),
             searchPodcasts(q),

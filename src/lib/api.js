@@ -118,10 +118,10 @@ export function apiUrl(path) {
   return `${API_BASE}${normalized}`;
 }
 
-/* ===== In-memory response cache + in-flight request dedup =====
+/* ===== In-memory + persistent search response cache + in-flight request dedup =====
 
 Cache TTL defaults (ms):
-- search / trending: 60s  (frequently changing, short-lived freshness)
+- search / trending: 300s fresh, +600s stale-while-revalidate grace
 - static shelves / metadata: 300s
 
 Set `opts.ttl` (ms) to override per-request. Pass `opts.skipCache = true` to
@@ -129,12 +129,57 @@ bypass the cache for a single request. Pass `opts.skipDedup = true` to allow
 concurrent duplicate fetches.
 */
 
-const CACHE_TTL_SEARCH = 60 * 1000;
-const CACHE_TTL_STATIC = 300 * 1000;
-const STALE_GRACE_MS = 60 * 1000;
+const CACHE_TTL_SEARCH = 5 * 60 * 1000;
+const CACHE_TTL_STATIC = 5 * 60 * 1000;
+const STALE_GRACE_MS = 10 * 60 * 1000;
+const SEARCH_STORAGE_KEY = 'vibestream_search_cache_v1';
+const MAX_PERSISTED_SEARCHES = 25;
 
 const cache = new Map(); // key => { data, expiry }
 const inFlight = new Map(); // key => Promise
+
+function normalizeSearchQuery(rawQuery) {
+  return String(rawQuery || '').trim().toLowerCase();
+}
+
+function searchCacheKeyForQuery(rawQuery) {
+  const norm = normalizeSearchQuery(rawQuery);
+  return cacheKey('GET', apiUrl(`/api/search?q=${encodeURIComponent(norm)}`));
+}
+
+function loadPersistedSearches() {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const raw = window.localStorage.getItem(SEARCH_STORAGE_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw);
+    if (!Array.isArray(entries)) return;
+    const now = Date.now();
+    for (const item of entries) {
+      if (!item || typeof item.key !== 'string' || !item.data) continue;
+      if (typeof item.expiry !== 'number' || now >= item.expiry + STALE_GRACE_MS) continue;
+      cache.set(item.key, { data: item.data, expiry: item.expiry });
+    }
+  } catch {
+    // ignore storage read errors
+  }
+}
+
+function persistSearchEntry(key, data, expiry) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const raw = window.localStorage.getItem(SEARCH_STORAGE_KEY);
+    const existing = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(existing) ? existing.filter((e) => e?.key !== key) : [];
+    list.unshift({ key, data, expiry });
+    const trimmed = list.slice(0, MAX_PERSISTED_SEARCHES);
+    window.localStorage.setItem(SEARCH_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore quota / storage errors
+  }
+}
+
+loadPersistedSearches();
 
 function defaultTtlFor(url) {
   const lower = url.toLowerCase();
@@ -148,8 +193,28 @@ function defaultTtlFor(url) {
   return CACHE_TTL_STATIC;
 }
 
+function isSearchUrl(url) {
+  return url.toLowerCase().includes('/api/search?');
+}
+
+function normalizeUrlForCacheKey(url) {
+  if (!isSearchUrl(url)) return url;
+  try {
+    const parsed = new URL(url, 'http://localhost');
+    const q = parsed.searchParams.get('q');
+    if (q !== null) {
+      parsed.searchParams.set('q', normalizeSearchQuery(q));
+      if (/^https?:\/\//i.test(url)) return parsed.toString();
+      return `${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    // fall through
+  }
+  return url;
+}
+
 function cacheKey(method, url, body) {
-  return `${method.toUpperCase()}|${url}|${body ? JSON.stringify(body) : ''}`;
+  return `${method.toUpperCase()}|${normalizeUrlForCacheKey(url)}|${body ? JSON.stringify(body) : ''}`;
 }
 
 function isExpired(entry) {
@@ -159,6 +224,27 @@ function isExpired(entry) {
 function isUncacheableUrl(url) {
   const lower = url.toLowerCase();
   return lower.includes('/api/audio') || lower.includes('/api/audio-info');
+}
+
+/**
+ * Synchronously inspect the search cache (fresh or stale-grace) for a query.
+ * Returns `{ data, stale }` or `null` on cache miss.
+ */
+export function getCachedSearch(rawQuery) {
+  const norm = normalizeSearchQuery(rawQuery);
+  if (!norm) return null;
+  const key = searchCacheKeyForQuery(norm);
+  const entry = cache.get(key);
+  if (!entry) return null;
+  const now = Date.now();
+  if (now >= entry.expiry + STALE_GRACE_MS) {
+    cache.delete(key);
+    return null;
+  }
+  return {
+    data: entry.data,
+    stale: now >= entry.expiry,
+  };
 }
 
 function buildRequest({ key, url, method, body, opts, init, ttl, cacheable = true }) {
@@ -184,7 +270,11 @@ function buildRequest({ key, url, method, body, opts, init, ttl, cacheable = tru
         const data = await res.json();
 
         if (method === 'GET' && cacheable && ttl > 0) {
-          cache.set(key, { data, expiry: Date.now() + ttl });
+          const expiry = Date.now() + ttl;
+          cache.set(key, { data, expiry });
+          if (isSearchUrl(url)) {
+            persistSearchEntry(key, data, expiry);
+          }
         }
         return data;
       } catch (err) {
@@ -219,6 +309,11 @@ function buildRequest({ key, url, method, body, opts, init, ttl, cacheable = tru
 export function clearApiCache() {
   cache.clear();
   inFlight.clear();
+  try {
+    window.localStorage?.removeItem(SEARCH_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export function getApiCacheSize() {
@@ -249,18 +344,22 @@ export async function apiRequest(input, opts = {}) {
       return cached.data;
     }
     if (cached && Date.now() < cached.expiry + STALE_GRACE_MS) {
-      if (inFlight.has(key)) return inFlight.get(key);
       if (!skipDedup) {
-        buildRequest({
-          key,
-          url,
-          method,
-          body,
-          opts: { ...opts, signal: undefined, skipDedup: false },
-          init,
-          ttl,
-          cacheable: true,
-        });
+        const bgPromise = inFlight.has(key)
+          ? inFlight.get(key)
+          : buildRequest({
+              key,
+              url,
+              method,
+              body,
+              opts: { ...opts, signal: undefined, skipDedup: false },
+              init,
+              ttl,
+              cacheable: true,
+            });
+        if (typeof opts.onFresh === 'function') {
+          bgPromise.then((fresh) => opts.onFresh(fresh)).catch(() => {});
+        }
       }
       return cached.data;
     }

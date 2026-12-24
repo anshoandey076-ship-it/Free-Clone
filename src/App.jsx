@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import { INITIAL_PLAYLISTS } from './data/musicData';
 import { supabase } from './lib/supabase';
-import { apiUrl, apiRequest, COLD_START_TIMEOUT_MS, fetchAudioInfo, fallbackAudioUrl } from './lib/api';
+import { apiUrl, apiRequest, COLD_START_TIMEOUT_MS, fetchAudioInfo, fallbackAudioUrl, getCachedSearch } from './lib/api';
 import {
   fetchUserLibrary,
   mergeGuestDataIntoCloud,
@@ -38,6 +38,7 @@ import LyricsPanel from './components/LyricsPanel';
 import ShareSheet from './components/ShareSheet';
 import OnboardingModal from './components/OnboardingModal';
 import Footer from './components/Footer';
+import DynamicIsland from './components/DynamicIsland';
 import NotFound from './components/NotFound';
 import { NowPlayingFullscreen, PlaylistModal, LazySuspense } from './components/lazyViews';
 
@@ -133,7 +134,7 @@ function AppContent() {
   // Supabase Auth & Cloud Sync state
   const [user, setUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('idle');
-  const [syncError, setSyncError] = useState(null);
+const [syncError, setSyncError] = useState(null);
   const activeUserIdRef = useRef(null);
   const syncSeqRef = useRef(0);
   const [authAnnouncement, setAuthAnnouncement] = useState('');
@@ -205,8 +206,26 @@ function AppContent() {
   // New feature states
   const [queuePanelOpen, setQueuePanelOpen] = useState(false);
   const [equalizerOpen, setEqualizerOpen] = useState(false);
-  const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
-  const [nowPlayingPanelOpen, setNowPlayingPanelOpen] = useState(true);
+  const [playerMode, setPlayerMode] = useState('hidden'); // 'hidden' | 'fullscreen' | 'island'
+  const playerModeRef = useRef('hidden');
+  const [isMorphing, setIsMorphing] = useState(false);
+  const morphTimeoutRef = useRef(null);
+  useEffect(() => {
+    playerModeRef.current = playerMode;
+  }, [playerMode]);
+  useEffect(() => {
+    return () => {
+      if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+    };
+  }, []);
+  const triggerIslandMorph = useCallback(() => {
+    if (playerModeRef.current !== 'fullscreen') return;
+    setPlayerMode('island');
+    setIsMorphing(true);
+    if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+    morphTimeoutRef.current = window.setTimeout(() => setIsMorphing(false), 420);
+  }, []);
+  const [nowPlayingPanelOpen, setNowPlayingPanelOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [recentlyPlayed, setRecentlyPlayed] = useState(() =>
@@ -329,6 +348,9 @@ function AppContent() {
 
   useEffect(() => {
     const onPopState = () => {
+      if (playerModeRef.current === 'fullscreen') {
+        triggerIslandMorph();
+      }
       const next = parsePathname(window.location.pathname, window.location.search);
       setNavHistory((prev) => ({
         stack: [...prev.stack.slice(0, prev.index + 1), next].slice(-30),
@@ -402,7 +424,7 @@ function AppContent() {
   // Helper to sync user's cloud library cleanly
   const formatSyncError = useCallback((err) => formatSupabaseError(err), []);
 
-  const syncFromCloud = useCallback(
+const syncFromCloud = useCallback(
     async (sessionUser, shouldMergeGuest = false) => {
       if (!sessionUser?.id) return;
       const seq = ++syncSeqRef.current;
@@ -467,7 +489,7 @@ function AppContent() {
       const nextUser = session?.user || null;
       const prevId = activeUserIdRef.current;
 
-      if (event === 'INITIAL_SESSION') {
+if (event === 'INITIAL_SESSION') {
         hadInitialAuthRef.current = true;
         activeUserIdRef.current = nextUser?.id || null;
         syncSeqRef.current += 1;
@@ -496,7 +518,7 @@ function AppContent() {
         return;
       }
 
-      if (event === 'SIGNED_OUT') {
+if (event === 'SIGNED_OUT') {
         syncSeqRef.current += 1;
         activeUserIdRef.current = null;
         setUser(null);
@@ -587,15 +609,51 @@ function AppContent() {
     }
 
     const controller = new AbortController();
+    const cached = getCachedSearch(q);
+    if (cached?.data) {
+      const sList = cached.data.songs || [];
+      const aList = cached.data.artists || [];
+      const pList = cached.data.podcasts || [];
+      setSearchResults({ songs: sList, artists: aList, podcasts: pList });
+      setSearchError(null);
+      setSearchLoading(false);
+      cacheTracks(sList);
+      if (q.length >= 2) saveSearchQuery(q);
+      if (!cached.stale) {
+        return () => {
+          controller.abort();
+        };
+      }
+      apiRequest(`/api/search?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+        timeoutMs: 12000,
+        ttl: 5 * 60 * 1000,
+        onFresh: (fresh) => {
+          if (controller.signal.aborted || !fresh) return;
+          const freshSongs = fresh.songs || [];
+          setSearchResults({
+            songs: freshSongs,
+            artists: fresh.artists || [],
+            podcasts: fresh.podcasts || [],
+          });
+          cacheTracks(freshSongs);
+        },
+      }).catch(() => {});
+      return () => {
+        controller.abort();
+      };
+    }
+
     setSearchLoading(true);
     setSearchError(null);
 
+    const debounceMs = q.length >= 2 ? 180 : 300;
     const timer = window.setTimeout(async () => {
       try {
         const data = await apiRequest(`/api/search?q=${encodeURIComponent(q)}`, {
           signal: controller.signal,
-          timeoutMs: 8000,
-          ttl: 60000,
+          timeoutMs: 12000,
+          ttl: 5 * 60 * 1000,
         });
         const sList = data.songs || [];
         const aList = data.artists || [];
@@ -614,7 +672,7 @@ function AppContent() {
           setSearchLoading(false);
         }
       }
-    }, 320);
+    }, debounceMs);
 
     return () => {
       clearTimeout(timer);
@@ -623,7 +681,7 @@ function AppContent() {
   }, [searchQuery, cacheTracks, saveSearchQuery]);
 
   // Fetch artist details when viewing an artist
-  useEffect(() => {
+useEffect(() => {
     if (activeView.type !== 'artist' || !activeView.id) return;
     let cancelled = false;
     setArtistLoading(true);
@@ -652,7 +710,7 @@ function AppContent() {
   }, [activeView, cacheTracks]);
 
   // Fetch podcast show & episodes when viewing /show/:id
-  const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) => {
+const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) => {
     if (!showId) return;
     setPodcastLoading(true);
     setPodcastError(null);
@@ -736,12 +794,20 @@ function AppContent() {
         return `[${label} | tauri=${tauriFlag} | host=${host} | rs=${rs} ns=${ns}] ${extra}`;
       };
 
-      const startPlaybackWatchdog = (label, srcUrl) => {
-        if (playbackWatchdogRef.current) clearTimeout(playbackWatchdogRef.current);
+      const clearWatchdog = () => {
+        if (playbackWatchdogRef.current) {
+          clearTimeout(playbackWatchdogRef.current);
+          playbackWatchdogRef.current = null;
+        }
+      };
+
+      const startPlaybackWatchdog = (label, srcUrl, gen, timeoutMs = 10000) => {
+        clearWatchdog();
         playbackWatchdogRef.current = window.setTimeout(() => {
           if (reqId !== playRequestIdRef.current) return;
           const attempt = playbackAttemptRef.current;
-          if (attempt?.reqId === reqId && attempt.isDirect && !attempt.fellBack && attempt.awaitingPlay) {
+          if (attempt?.reqId !== reqId || attempt?.gen !== gen) return;
+          if (attempt.isDirect && !attempt.fellBack && attempt.awaitingPlay) {
             return;
           }
           const el = audioRef.current;
@@ -751,7 +817,9 @@ function AppContent() {
             label,
             srcUrl,
             el,
-            attempt?.directError ? `Direct: ${attempt.directError} | Watchdog 10s` : 'Watchdog timeout (10s)'
+            attempt?.directError
+              ? `Direct: ${attempt.directError} | Watchdog ${Math.round(timeoutMs / 1000)}s`
+              : `Watchdog timeout (${Math.round(timeoutMs / 1000)}s)`
           );
           try {
             el?.pause();
@@ -761,11 +829,33 @@ function AppContent() {
           setIsPlaying(false);
           setIsLoadingAudio(false);
           setAudioError(diag);
-        }, 10000);
+        }, timeoutMs);
       };
 
-      const startAudioElement = async (srcUrl, label) => {
-        startPlaybackWatchdog(label, srcUrl);
+      const isPauseInterruptError = (err) => {
+        const msg = String(err?.message || '').toLowerCase();
+        return err?.name === 'AbortError' && msg.includes('interrupted by a call to pause');
+      };
+
+      const startAudioElement = async (srcUrl, label, attempt, { timeoutMs = 10000, isFallback = false } = {}) => {
+        const gen = ++attempt.gen;
+        clearWatchdog();
+
+        if (isFallback) {
+          try {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+          } catch {}
+          await new Promise((resolve) => window.setTimeout(resolve, 0));
+          if (reqId !== playRequestIdRef.current || attempt.gen !== gen) {
+            const superseded = new Error('Playback attempt superseded');
+            superseded.name = 'AbortError';
+            throw superseded;
+          }
+        }
+
+        startPlaybackWatchdog(label, srcUrl, gen, timeoutMs);
         audio.setAttribute('src', srcUrl);
         audio.playbackRate = song.type === 'episode' ? prefs.playbackRate || 1 : 1;
         audio.load();
@@ -774,23 +864,45 @@ function AppContent() {
             audio.currentTime = savedPos;
           } catch {}
         }
-        let timerId = null;
+
+        const playOnce = async () => {
+          let timerId = null;
+          try {
+            await Promise.race([
+              audio.play(),
+              new Promise((_, reject) => {
+                timerId = window.setTimeout(() => {
+                  const e = new Error(`Audio took too long to start (${Math.round(timeoutMs / 1000)}s).`);
+                  e.name = 'PlaybackTimeoutError';
+                  reject(e);
+                }, timeoutMs);
+              }),
+            ]);
+          } finally {
+            if (timerId) clearTimeout(timerId);
+          }
+        };
+
         try {
-          await Promise.race([
-            audio.play(),
-            new Promise((_, reject) => {
-              timerId = window.setTimeout(() => {
-                const e = new Error('Audio took too long to start (10s).');
-                e.name = 'PlaybackTimeoutError';
-                reject(e);
-              }, 10000);
-            }),
-          ]);
+          await playOnce();
         } catch (err) {
+          if (
+            isPauseInterruptError(err) &&
+            reqId === playRequestIdRef.current &&
+            attempt.gen === gen &&
+            audio.getAttribute('src') === srcUrl
+          ) {
+            await new Promise((resolve) => window.setTimeout(resolve, 100));
+            if (reqId !== playRequestIdRef.current || attempt.gen !== gen) {
+              throw err;
+            }
+            await playOnce();
+            return;
+          }
           err.readyState = audio.readyState;
           err.networkState = audio.networkState;
           err.mediaError = audio.error?.message || (audio.error?.code ? `mediaCode=${audio.error.code}` : '');
-          if (err?.name === 'PlaybackTimeoutError') {
+          if (err?.name === 'PlaybackTimeoutError' && attempt.gen === gen) {
             try {
               audio.pause();
               audio.removeAttribute('src');
@@ -798,8 +910,6 @@ function AppContent() {
             } catch {}
           }
           throw err;
-        } finally {
-          if (timerId) clearTimeout(timerId);
         }
       };
 
@@ -830,6 +940,7 @@ function AppContent() {
 
         const attempt = {
           reqId,
+          gen: 0,
           song,
           sourceLabel,
           isDirect: isDirectStream,
@@ -840,7 +951,10 @@ function AppContent() {
         playbackAttemptRef.current = attempt;
 
         try {
-          await startAudioElement(streamTarget, sourceLabel);
+          await startAudioElement(streamTarget, sourceLabel, attempt, {
+            timeoutMs: 10000,
+            isFallback: false,
+          });
         } catch (playErr) {
           if (reqId !== playRequestIdRef.current) return;
           const directReason = [playErr?.message || String(playErr), playErr?.mediaError]
@@ -852,10 +966,14 @@ function AppContent() {
             console.warn('[VibeStream] Direct audio URL failed, falling back to /api/audio:', attempt.directError);
             attempt.fellBack = true;
             attempt.isDirect = false;
+            attempt.awaitingPlay = true;
             streamTarget = proxyUrl;
             sourceLabel = 'render-fallback';
             try {
-              await startAudioElement(proxyUrl, sourceLabel);
+              await startAudioElement(proxyUrl, sourceLabel, attempt, {
+                timeoutMs: 20000,
+                isFallback: true,
+              });
             } catch (fallbackErr) {
               const fbReason = [fallbackErr?.message || String(fallbackErr), fallbackErr?.mediaError]
                 .filter(Boolean)
@@ -873,18 +991,12 @@ function AppContent() {
         }
 
         if (reqId !== playRequestIdRef.current) return;
-        if (playbackWatchdogRef.current) {
-          clearTimeout(playbackWatchdogRef.current);
-          playbackWatchdogRef.current = null;
-        }
+        clearWatchdog();
         setIsPlaying(true);
         recordRecentlyPlayed(song);
       } catch (err) {
         if (reqId !== playRequestIdRef.current) return;
-        if (playbackWatchdogRef.current) {
-          clearTimeout(playbackWatchdogRef.current);
-          playbackWatchdogRef.current = null;
-        }
+        clearWatchdog();
         if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
           setIsPlaying(false);
           setAudioError(
@@ -1077,6 +1189,7 @@ function AppContent() {
     }
 
     loadAndPlayTrack(song);
+    setPlayerMode('fullscreen'); // ADD THIS LINE TO SET PLAYER MODE ON PLAY
   };
 
   const handlePlayQueue = (newQueue, startIndex = 0) => {
@@ -1368,7 +1481,7 @@ function AppContent() {
     );
     showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
 
-    if (user?.id) {
+if (user?.id) {
       setSyncStatus('syncing');
       runOptimisticMutation({
         applyOptimistic: () => {},
@@ -1433,7 +1546,7 @@ function AppContent() {
     }
   };
 
-  const handleAddToPlaylist = (playlistId, songOrId) => {
+const handleAddToPlaylist = (playlistId, songOrId) => {
     const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
     const songId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
     if (!songId) return;
@@ -1584,7 +1697,7 @@ function AppContent() {
 
   const handleToggleFollowArtist = (artist) => {
     if (!artist?.id) return;
-    setFollowedArtistIds((prev) => {
+setFollowedArtistIds((prev) => {
       const exists = prev.includes(artist.id);
       showToast(exists ? `Unfollowed ${artist.name} on this device` : `Following ${artist.name} on this device`);
       return exists ? prev.filter((id) => id !== artist.id) : [artist.id, ...prev];
@@ -1593,7 +1706,7 @@ function AppContent() {
 
   const handleToggleSaveEpisode = (episode) => {
     if (!episode?.id) return;
-    setSavedEpisodes((prev) => {
+setSavedEpisodes((prev) => {
       const exists = prev.some((e) => e.id === episode.id);
       showToast(exists ? 'Removed from Your Episodes on this device' : 'Saved to Your Episodes on this device');
       return exists ? prev.filter((e) => e.id !== episode.id) : [episode, ...prev];
@@ -1645,15 +1758,24 @@ function AppContent() {
 
   const handleNavigate = useCallback(
     (view) => {
+      if (playerModeRef.current === 'fullscreen') {
+        triggerIslandMorph();
+      }
       setActiveView(view);
       if (view.type !== 'search') {
         setSearchQuery('');
       }
+      if (playerMode === 'fullscreen') {
+        setPlayerMode('island');
+      }
     },
-    [setActiveView]
+    [setActiveView, playerMode]
   );
 
   const handleGoBack = useCallback(() => {
+    if (playerMode === 'fullscreen') {
+      setPlayerMode('island');
+    }
     setNavHistory((prev) => {
       if (prev.index <= 0) return prev;
       const nextIndex = prev.index - 1;
@@ -1666,9 +1788,12 @@ function AppContent() {
       }
       return { ...prev, index: nextIndex, dir: 'back' };
     });
-  }, []);
+  }, [playerMode]);
 
   const handleGoForward = useCallback(() => {
+    if (playerMode === 'fullscreen') {
+      setPlayerMode('island');
+    }
     setNavHistory((prev) => {
       if (prev.index >= prev.stack.length - 1) return prev;
       const nextIndex = prev.index + 1;
@@ -1681,7 +1806,7 @@ function AppContent() {
       }
       return { ...prev, index: nextIndex, dir: 'forward' };
     });
-  }, []);
+  }, [playerMode]);
 
   const handleCycleRepeat = () => {
     setRepeatMode((prev) =>
@@ -1695,7 +1820,7 @@ function AppContent() {
     document.documentElement.setAttribute('data-theme', prefs.theme);
   };
 
-  return (
+return (
     <div className="h-dvh w-full max-w-full bg-[#121212] text-white flex flex-col overflow-hidden overflow-x-clip">
       <div className="sr-only" aria-live="polite">
         {authAnnouncement}
@@ -1778,7 +1903,7 @@ function AppContent() {
         }}
         onEnded={handleNext}
         onPlay={() => {
-          // Wait for onPlaying before clearing watchdog or showing playing animation
+          // Wait for onPlaying before clearing watchdog or showing playing state
         }}
         onPlaying={() => {
           if (playbackWatchdogRef.current) {
@@ -1827,23 +1952,48 @@ function AppContent() {
             }
             attempt.fellBack = true;
             attempt.isDirect = false;
+            attempt.gen = (attempt.gen || 0) + 1;
+            const myGen = attempt.gen;
+            if (playbackWatchdogRef.current) {
+              clearTimeout(playbackWatchdogRef.current);
+              playbackWatchdogRef.current = null;
+            }
             const resumeTime = el.currentTime || 0;
             const proxyUrl = fallbackAudioUrl(attempt.song.id);
             console.warn('[VibeStream] Direct audio stream errored, falling back to /api/audio');
             setIsLoadingAudio(true);
             setAudioError(null);
-            el.setAttribute('src', proxyUrl);
-            el.load();
-            if (resumeTime > 2) {
-              try {
-                el.currentTime = resumeTime;
-              } catch {}
-            }
-            el.play().catch((err) => {
-              setIsLoadingAudio(false);
-              setIsPlaying(false);
-              setAudioError(err?.message || 'Failed to play the audio stream from /api/audio.');
-            });
+            try {
+              el.pause();
+              el.removeAttribute('src');
+              el.load();
+            } catch {}
+            window.setTimeout(() => {
+              if (
+                attempt.reqId !== playRequestIdRef.current ||
+                attempt.gen !== myGen
+              ) {
+                return;
+              }
+              el.setAttribute('src', proxyUrl);
+              el.load();
+              if (resumeTime > 2) {
+                try {
+                  el.currentTime = resumeTime;
+                } catch {}
+              }
+              el.play().catch((err) => {
+                if (
+                  attempt.reqId !== playRequestIdRef.current ||
+                  attempt.gen !== myGen
+                ) {
+                  return;
+                }
+                setIsLoadingAudio(false);
+                setIsPlaying(false);
+                setAudioError(err?.message || 'Failed to play the audio stream from /api/audio.');
+              });
+            }, 0);
             return;
           }
           const code = el.error?.code;
@@ -1917,7 +2067,7 @@ function AppContent() {
               onSignOut={handleSignOut}
               onOpenQueue={() => setQueuePanelOpen(true)}
               onOpenEqualizer={() => setEqualizerOpen(true)}
-              onOpenNowPlaying={() => setNowPlayingOpen(true)}
+               onOpenNowPlaying={() => setPlayerMode('fullscreen')}
               onOpenShare={() => openShareSheet('track', currentSong)}
               queueLength={queue.length}
               sleepTimerActive={!!sleepTimer}
@@ -2169,7 +2319,7 @@ function AppContent() {
         onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
         onOpenQueue={() => setQueuePanelOpen((v) => !v)}
         onOpenEqualizer={() => setEqualizerOpen(true)}
-        onOpenNowPlaying={() => setNowPlayingOpen(true)}
+         onOpenNowPlaying={() => setPlayerMode('fullscreen')}
         onToggleNowPlayingPanel={() => setNowPlayingPanelOpen((v) => !v)}
         nowPlayingPanelOpen={nowPlayingPanelOpen}
         onToggleLyrics={() => {
@@ -2191,7 +2341,7 @@ function AppContent() {
         onCreate={handleCreatePlaylist}
       />
 
-      <AuthModal
+<AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
@@ -2228,9 +2378,21 @@ function AppContent() {
         audioRef={audioRef}
       />
 
+      {playerMode === 'island' && currentSong && (
+        <DynamicIsland
+          currentSong={currentSong}
+          isPlaying={isPlaying}
+          onTogglePlay={handleTogglePlay}
+          onExpand={() => setPlayerMode('fullscreen')}
+          onClose={() => setPlayerMode('hidden')}
+        />
+      )}
+
       <NowPlayingFullscreen
-        isOpen={nowPlayingOpen}
-        onClose={() => setNowPlayingOpen(false)}
+        isOpen={playerMode === 'fullscreen'}
+        onClose={() => setPlayerMode('hidden')}
+        onCollapse={triggerIslandMorph}
+        onExpand={() => setPlayerMode('fullscreen')}
         currentSong={currentSong}
         isPlaying={isPlaying}
         isLoadingAudio={isLoadingAudio}
@@ -2251,10 +2413,10 @@ function AppContent() {
         onCycleRepeat={handleCycleRepeat}
         onToggleLike={handleToggleLike}
         onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-        onOpenQueue={() => { setNowPlayingOpen(false); setQueuePanelOpen(true); }}
-        onOpenEqualizer={() => { setNowPlayingOpen(false); setEqualizerOpen(true); }}
-        onOpenSleepTimer={() => { setNowPlayingOpen(false); setQueuePanelOpen(true); }}
-        onShare={() => { setNowPlayingOpen(false); openShareSheet('track', currentSong); }}
+          onOpenQueue={() => { setPlayerMode('island'); setQueuePanelOpen(true); }}
+        onOpenEqualizer={() => { setPlayerMode('island'); setEqualizerOpen(true); }}
+        onOpenSleepTimer={() => { setPlayerMode('island'); setQueuePanelOpen(true); }}
+        onShare={() => { setPlayerMode('island'); openShareSheet('track', currentSong); }}
       />
 
       <ShareSheet
@@ -2288,3 +2450,5 @@ export default function App() {
     </ThemeProvider>
   );
 }
+
+

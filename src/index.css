@@ -189,6 +189,44 @@
     animation: fade-in-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
+  /* Dynamic Island morph: island appears to shrink from full screen into a pill */
+  @keyframes island-enter {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) scale(0.85) translateY(-4px);
+      border-radius: 24px;
+    }
+    to {
+      opacity: 1;
+      transform: translateX(-50%) scale(1) translateY(0);
+      border-radius: 9999px;
+    }
+  }
+
+  .animate-island-enter {
+    animation: island-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    will-change: transform, opacity;
+  }
+
+  /* Dynamic Island morph: full screen expands into place from the island */
+  @keyframes fullscreen-enter {
+    from {
+      opacity: 0.35;
+      transform: scale(0.96) translateY(-16px);
+      border-radius: 32px;
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      border-radius: 0;
+    }
+  }
+
+  .animate-fullscreen-enter {
+    animation: fullscreen-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    will-change: transform, opacity;
+  }
+
   /* Equalizer animation */
   @keyframes eq-bar {
     0%, 100% { transform: scaleY(0.25); }
@@ -1421,19 +1459,27 @@
   }
 }
 
-/* Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .animate-fade-in,
+    .animate-eq-1, .animate-eq-2, .animate-eq-3 {
+      animation: none !important;
+    }
+    .animate-island-enter,
+    .animate-fullscreen-enter {
+      animation: none !important;
+      transform: translateX(-50%) !important;
+    }
+    .animate-fullscreen-enter {
+      transform: none !important;
+    }
   }
-  .animate-fade-in,
-  .animate-eq-1, .animate-eq-2, .animate-eq-3 {
-    animation: none !important;
-  }
-}
 
 
 

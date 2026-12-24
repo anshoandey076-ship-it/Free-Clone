@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { X, Heart, ListMusic, Share2, Repeat, Repeat1, Shuffle, Mic, Volume2, VolumeX, ChevronDown, ChevronUp, Moon, Sun, Contrast } from 'lucide-react';
+import { X, Heart, ListMusic, Share2, Repeat, Repeat1, Shuffle, Mic, Volume2, VolumeX, ChevronDown, ChevronUp, Moon, Sun, Contrast, ChevronsDown } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 
 export default function NowPlayingFullscreen({
@@ -15,6 +15,8 @@ export default function NowPlayingFullscreen({
   repeatMode,
   isLiked,
   onClose,
+  onCollapse,
+  onExpand,
   onTogglePlay,
   onPrev,
   onNext,
@@ -45,7 +47,7 @@ export default function NowPlayingFullscreen({
   }, [progressPct]);
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Escape') onClose();
+    if (e.key === 'Escape') onCollapse();
     if (e.key === 'ArrowLeft') onSeek(currentTime - 5);
     if (e.key === 'ArrowRight') onSeek(currentTime + 5);
     if (e.key === 'ArrowUp') onVolumeChange(Math.min(1, volume + 0.05));
@@ -60,7 +62,7 @@ export default function NowPlayingFullscreen({
     if (!isOpen) return;
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentTime, volume, onClose, onSeek, onVolumeChange, onTogglePlay]);
+  }, [isOpen, currentTime, volume, onCollapse, onSeek, onVolumeChange, onTogglePlay]);
 
   if (!isOpen || !currentSong) return null;
 
@@ -68,7 +70,7 @@ export default function NowPlayingFullscreen({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0a0a0a] flex flex-col"
+      className="fixed inset-0 z-50 bg-[#0a0a0a] flex flex-col animate-fullscreen-enter"
       role="dialog"
       aria-modal="true"
       aria-label="Now Playing"
@@ -89,13 +91,23 @@ export default function NowPlayingFullscreen({
 
       {/* Top Bar */}
       <div className="flex items-center justify-between px-4 py-4 z-10">
-        <button
-          onClick={onClose}
-          className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white hover:bg-white/20 transition-colors btn-lift btn-press btn-focus"
-          aria-label="Close now playing"
-        >
-          <ChevronDown className="w-6 h-6" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white hover:bg-white/20 transition-colors btn-lift btn-press btn-focus"
+            aria-label="Close now playing"
+          >
+            <ChevronDown className="w-6 h-6" />
+          </button>
+          <button
+            onClick={onCollapse}
+            className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white hover:bg-white/20 transition-colors btn-lift btn-press btn-focus"
+            aria-label="Switch to dynamic island"
+            title="Switch to dynamic island"
+          >
+            <ChevronsDown className="w-6 h-6" />
+          </button>
+        </div>
         <h2 className="text-xs font-bold uppercase tracking-wider text-[#B3B3B3]">Now Playing</h2>
         <button
           onClick={onOpenQueue}
