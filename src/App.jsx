@@ -1860,7 +1860,6 @@ return (
         ref={audioRef}
         preload="auto"
         playsInline
-        referrerPolicy="no-referrer"
         x-webkit-airplay="allow"
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
