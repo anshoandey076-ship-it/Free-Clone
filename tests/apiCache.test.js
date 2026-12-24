@@ -58,6 +58,8 @@ describe('api cache and dedup', () => {
     const stale = await apiRequest('/api/home');
     expect(stale).toEqual({ value: 'old' });
 
+    // Wait briefly for the background revalidation to finish
+    await new Promise((resolve) => setTimeout(resolve, 20));
     const fresh = await apiRequest('/api/home');
     expect(fresh).toEqual({ value: 'new' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
