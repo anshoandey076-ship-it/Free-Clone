@@ -59,6 +59,17 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Download yt-dlp.exe and Deno JS runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri/bin" | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "src-tauri/bin/yt-dlp.exe"
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "$env:TEMP/deno.zip"
+          Expand-Archive -Path "$env:TEMP/deno.zip" -DestinationPath "$env:TEMP/deno_extract" -Force
+          Move-Item -Path "$env:TEMP/deno_extract/deno.exe" -Destination "src-tauri/bin/deno.exe" -Force
+          Remove-Item "$env:TEMP/deno.zip", "$env:TEMP/deno_extract" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "src-tauri/bin"
+
       - name: Build Windows NSIS installer (.exe) with Tauri
         run: npx tauri build --bundles nsis
 
