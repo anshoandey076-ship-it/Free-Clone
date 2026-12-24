@@ -1,5 +1,8 @@
+use serde::Serialize;
+use serde_json::Value;
 use std::net::TcpStream;
-use std::process::{Child, Command};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
@@ -9,13 +12,174 @@ use tauri::{Manager, WindowEvent};
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
+#[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 struct BackendProcess(Mutex<Option<Child>>);
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AudioResult {
+    url: String,
+    bitrate: u64,
+    mime_type: String,
+    duration: u64,
+}
+
+fn resolve_ytdlp_path(app: &tauri::AppHandle) -> PathBuf {
+    if let Ok(res_dir) = app.path().resource_dir() {
+        let bundled = res_dir.join("bin").join("yt-dlp.exe");
+        if bundled.exists() {
+            return bundled;
+        }
+        let flat = res_dir.join("yt-dlp.exe");
+        if flat.exists() {
+            return flat;
+        }
+    }
+
+    let local = PathBuf::from("src-tauri").join("bin").join("yt-dlp.exe");
+    if local.exists() {
+        return local;
+    }
+
+    let direct = PathBuf::from("bin").join("yt-dlp.exe");
+    if direct.exists() {
+        return direct;
+    }
+
+    PathBuf::from("yt-dlp")
+}
+
+#[tauri::command]
+async fn get_audio_url(app: tauri::AppHandle, video_id: String) -> Result<AudioResult, String> {
+    let clean_id = video_id.trim().to_string();
+    if clean_id.is_empty()
+        || clean_id.starts_with('-')
+        || !clean_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err("Invalid videoId".to_string());
+    }
+
+    let ytdlp_path = resolve_ytdlp_path(&app);
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let watch_url = format!("https://www.youtube.com/watch?v={}", clean_id);
+        let mut cmd = Command::new(&ytdlp_path);
+        cmd.stdin(Stdio::null());
+        cmd.args([
+            "--no-warnings",
+            "--no-playlist",
+            "--skip-download",
+            "--dump-single-json",
+            "-f",
+            "bestaudio[ext=m4a]/bestaudio/best",
+            "--",
+            &watch_url,
+        ]);
+
+        if let Some(bin_dir) = ytdlp_path.parent() {
+            if !bin_dir.as_os_str().is_empty() && bin_dir.join("deno.exe").exists() {
+                let clean_bin_dir = bin_dir
+                    .to_string_lossy()
+                    .strip_prefix(r"\\?\")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| bin_dir.to_path_buf());
+                let mut paths: Vec<PathBuf> = vec![clean_bin_dir];
+                if let Some(existing) = std::env::var_os("PATH") {
+                    paths.extend(std::env::split_paths(&existing));
+                }
+                if let Ok(joined) = std::env::join_paths(paths) {
+                    cmd.env("PATH", joined);
+                }
+            }
+        }
+
+        #[cfg(target_os = "windows")]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Failed to start yt-dlp ({}): {}", ytdlp_path.display(), e))?;
+
+        if !output.status.success() {
+            let err_text = String::from_utf8_lossy(&output.stderr);
+            let msg = err_text.trim();
+            return Err(if msg.is_empty() {
+                format!("yt-dlp exited with code {:?}", output.status.code())
+            } else {
+                format!("yt-dlp failed: {}", msg.chars().take(240).collect::<String>())
+            });
+        }
+
+        let parsed: Value = serde_json::from_slice(&output.stdout)
+            .map_err(|e| format!("Failed to parse yt-dlp JSON: {}", e))?;
+
+        let url = parsed
+            .get("url")
+            .and_then(|v| v.as_str())
+            .filter(|s| s.starts_with("http"))
+            .map(|s| s.to_string())
+            .or_else(|| {
+                parsed
+                    .get("requested_formats")
+                    .and_then(|v| v.as_array())
+                    .and_then(|arr| {
+                        arr.iter().find_map(|f| {
+                            let acodec = f.get("acodec").and_then(|v| v.as_str()).unwrap_or("none");
+                            if acodec != "none" {
+                                f.get("url")
+                                    .and_then(|v| v.as_str())
+                                    .filter(|s| s.starts_with("http"))
+                                    .map(|s| s.to_string())
+                            } else {
+                                None
+                            }
+                        })
+                    })
+            })
+            .ok_or_else(|| "No playable audio URL returned by yt-dlp".to_string())?;
+
+        let bitrate = parsed
+            .get("abr")
+            .and_then(|v| v.as_f64())
+            .map(|v| v.round() as u64)
+            .unwrap_or(0);
+
+        let duration = parsed
+            .get("duration")
+            .and_then(|v| v.as_f64())
+            .map(|v| v.round() as u64)
+            .unwrap_or(0);
+
+        let ext = parsed.get("ext").and_then(|v| v.as_str()).unwrap_or("m4a");
+        let mime_type = match ext {
+            "webm" | "opus" => "audio/webm",
+            "mp3" => "audio/mpeg",
+            _ => "audio/mp4",
+        }
+        .to_string();
+
+        Ok(AudioResult {
+            url,
+            bitrate,
+            mime_type,
+            duration,
+        })
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
+}
+
 fn should_spawn_local_backend() -> bool {
     let env_url = option_env!("VITE_API_BASE_URL").unwrap_or("");
-    if env_url.starts_with("https://") || (env_url.starts_with("http://") && !env_url.contains("127.0.0.1") && !env_url.contains("localhost")) {
+    if env_url.starts_with("https://")
+        || (env_url.starts_with("http://")
+            && !env_url.contains("127.0.0.1")
+            && !env_url.contains("localhost"))
+    {
         return false;
     }
     true
@@ -85,6 +249,7 @@ fn stop_audio_backend(app: &tauri::AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .manage(BackendProcess(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![get_audio_url])
         .setup(|app| {
             // 1. Start the standalone Node/Express audio backend automatically
             if let Some(child) = spawn_audio_backend(app) {
