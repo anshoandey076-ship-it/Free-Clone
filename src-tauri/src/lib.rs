@@ -239,7 +239,7 @@ fn run_ytdlp_attempt(
         "--skip-download",
         "--dump-single-json",
         "-f",
-        "bestaudio[protocol=https][ext=m4a]/bestaudio[protocol=https][ext=webm]/bestaudio[protocol^=http][protocol!*=m3u8][protocol!*=dash]/18/best[protocol=https][ext=mp4]",
+        "140/bestaudio[protocol=https][ext=m4a][acodec^=mp4a]/bestaudio[protocol=https][ext=m4a]/bestaudio[protocol=https][ext=webm]/bestaudio[protocol^=http][protocol!*=m3u8][protocol!*=dash]/18/best[protocol=https][ext=mp4]",
     ]);
     cmd.args(extra_args);
     cmd.args(["--", watch_url]);

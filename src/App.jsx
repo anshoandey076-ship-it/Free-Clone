@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import { INITIAL_PLAYLISTS } from './data/musicData';
 import { supabase } from './lib/supabase';
-import { apiUrl, apiRequest, COLD_START_TIMEOUT_MS, fetchAudioInfo, fallbackAudioUrl, getCachedSearch } from './lib/api';
+import { apiUrl, apiRequest, COLD_START_TIMEOUT_MS, fetchAudioInfo, fallbackAudioUrl, getCachedSearch, warmUpApi } from './lib/api';
 import {
   fetchUserLibrary,
   mergeGuestDataIntoCloud,
@@ -595,13 +595,17 @@ if (event === 'SIGNED_OUT') {
     loadHome();
   }, [loadHome]);
 
+  useEffect(() => {
+    warmUpApi();
+  }, []);
+
   // Live debounced search when typing in top search bar
   useEffect(() => {
     const q = searchQuery.trim();
     if (q) {
       setActiveView((prev) => (prev.type === 'search' ? prev : { type: 'search' }));
     }
-    if (!q) {
+    if (q.length < 2) {
       setSearchResults({ songs: [], artists: [], podcasts: [] });
       setSearchError(null);
       setSearchLoading(false);
