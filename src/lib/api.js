@@ -53,6 +53,25 @@ function getNativeNewPipe() {
   return null;
 }
 
+function getNativeTauriAudio() {
+  if (typeof window === 'undefined') return null;
+  const invoke = window.__TAURI_INTERNALS__?.invoke || window.__TAURI__?.core?.invoke;
+  if (typeof invoke !== 'function') return null;
+  return (videoId) => invoke('get_audio_url', { videoId });
+}
+
+function getNativeAudioExtractor() {
+  const newPipe = getNativeNewPipe();
+  if (newPipe) {
+    return { source: 'newpipe', getAudioUrl: newPipe };
+  }
+  const tauriAudio = getNativeTauriAudio();
+  if (tauriAudio) {
+    return { source: 'yt-dlp', getAudioUrl: tauriAudio };
+  }
+  return null;
+}
+
 export const API_BASE = detectDefaultBase();
 export const COLD_START_TIMEOUT_MS = 25000;
 
@@ -269,30 +288,31 @@ export function fallbackAudioUrl(songId) {
 
 /**
  * Fetch resolved audio stream metadata:
- * - On native Android (Capacitor), extracts on-device via NewPipePlugin (no Render cold start).
- * - On web/desktop, falls back to /api/audio-info with a 25s timeout and 1 retry.
+ * - On native Android (Capacitor), extracts on-device via NewPipePlugin.
+ * - On native Windows (Tauri), extracts locally via bundled yt-dlp.exe + Deno.
+ * - On web, falls back to /api/audio-info with a 25s timeout and 1 retry.
  */
 export async function fetchAudioInfo(
   songId,
   { signal, timeoutMs = COLD_START_TIMEOUT_MS, retries = 1, retryDelayMs = 300 } = {}
 ) {
-  const nativeGetAudio = getNativeNewPipe();
-  if (nativeGetAudio) {
+  const nativeExtractor = getNativeAudioExtractor();
+  if (nativeExtractor) {
     if (signal?.aborted) {
       const abortErr = new Error('Audio request aborted');
       abortErr.name = 'AbortError';
       throw abortErr;
     }
-    const data = await nativeGetAudio(songId);
+    const data = await nativeExtractor.getAudioUrl(songId);
     if (!data?.url) {
-      throw new Error('NewPipe did not return a valid audio URL.');
+      throw new Error(`${nativeExtractor.source} did not return a valid audio URL.`);
     }
     return {
       streamUrl: data.url,
       bitrate: Number(data.bitrate) || 0,
       mimeType: data.mimeType || 'audio/mp4',
       duration: Number(data.duration) || 0,
-      source: 'newpipe',
+      source: nativeExtractor.source,
     };
   }
 
