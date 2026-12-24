@@ -133,7 +133,7 @@ function AppContent() {
   // Supabase Auth & Cloud Sync state
   const [user, setUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('idle');
-const [syncError, setSyncError] = useState(null);
+  const [syncError, setSyncError] = useState(null);
   const activeUserIdRef = useRef(null);
   const syncSeqRef = useRef(0);
   const [authAnnouncement, setAuthAnnouncement] = useState('');
@@ -402,7 +402,7 @@ const [syncError, setSyncError] = useState(null);
   // Helper to sync user's cloud library cleanly
   const formatSyncError = useCallback((err) => formatSupabaseError(err), []);
 
-const syncFromCloud = useCallback(
+  const syncFromCloud = useCallback(
     async (sessionUser, shouldMergeGuest = false) => {
       if (!sessionUser?.id) return;
       const seq = ++syncSeqRef.current;
@@ -467,7 +467,7 @@ const syncFromCloud = useCallback(
       const nextUser = session?.user || null;
       const prevId = activeUserIdRef.current;
 
-if (event === 'INITIAL_SESSION') {
+      if (event === 'INITIAL_SESSION') {
         hadInitialAuthRef.current = true;
         activeUserIdRef.current = nextUser?.id || null;
         syncSeqRef.current += 1;
@@ -496,7 +496,7 @@ if (event === 'INITIAL_SESSION') {
         return;
       }
 
-if (event === 'SIGNED_OUT') {
+      if (event === 'SIGNED_OUT') {
         syncSeqRef.current += 1;
         activeUserIdRef.current = null;
         setUser(null);
@@ -590,7 +590,7 @@ if (event === 'SIGNED_OUT') {
     setSearchLoading(true);
     setSearchError(null);
 
-const timer = window.setTimeout(async () => {
+    const timer = window.setTimeout(async () => {
       try {
         const data = await apiRequest(`/api/search?q=${encodeURIComponent(q)}`, {
           signal: controller.signal,
@@ -623,7 +623,7 @@ const timer = window.setTimeout(async () => {
   }, [searchQuery, cacheTracks, saveSearchQuery]);
 
   // Fetch artist details when viewing an artist
-useEffect(() => {
+  useEffect(() => {
     if (activeView.type !== 'artist' || !activeView.id) return;
     let cancelled = false;
     setArtistLoading(true);
@@ -652,7 +652,7 @@ useEffect(() => {
   }, [activeView, cacheTracks]);
 
   // Fetch podcast show & episodes when viewing /show/:id
-const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) => {
+  const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) => {
     if (!showId) return;
     setPodcastLoading(true);
     setPodcastError(null);
@@ -713,7 +713,30 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
         playbackWatchdogRef.current = null;
       }
 
-      const startPlaybackWatchdog = () => {
+      const hasTauriObj =
+        typeof window !== 'undefined' &&
+        Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+      const hasTauriInvoke =
+        typeof window !== 'undefined' &&
+        typeof (window.__TAURI_INTERNALS__?.invoke || window.__TAURI__?.core?.invoke) === 'function';
+      const tauriFlag = hasTauriInvoke ? 'yes' : hasTauriObj ? 'no(obj)' : 'no';
+
+      const getHost = (rawUrl) => {
+        try {
+          return new URL(rawUrl).hostname;
+        } catch {
+          return 'unknown';
+        }
+      };
+
+      const formatAudioDiag = (label, srcUrl, el, extra, errObj = null) => {
+        const rs = errObj?.readyState ?? (el ? el.readyState : '?');
+        const ns = errObj?.networkState ?? (el ? el.networkState : '?');
+        const host = srcUrl ? getHost(srcUrl) : 'none';
+        return `[${label} | tauri=${tauriFlag} | host=${host} | rs=${rs} ns=${ns}] ${extra}`;
+      };
+
+      const startPlaybackWatchdog = (label, srcUrl) => {
         if (playbackWatchdogRef.current) clearTimeout(playbackWatchdogRef.current);
         playbackWatchdogRef.current = window.setTimeout(() => {
           if (reqId !== playRequestIdRef.current) return;
@@ -724,6 +747,12 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
           const el = audioRef.current;
           const started = el && !el.paused && el.readyState >= 3;
           if (started) return;
+          const diag = formatAudioDiag(
+            label,
+            srcUrl,
+            el,
+            attempt?.directError ? `Direct: ${attempt.directError} | Watchdog 10s` : 'Watchdog timeout (10s)'
+          );
           try {
             el?.pause();
             el?.removeAttribute('src');
@@ -731,14 +760,12 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
           } catch {}
           setIsPlaying(false);
           setIsLoadingAudio(false);
-          setAudioError(
-            'Audio took too long to start (10s). Check your connection, then tap Retry or play the next track.'
-          );
+          setAudioError(diag);
         }, 10000);
       };
 
-      const startAudioElement = async (srcUrl) => {
-        startPlaybackWatchdog();
+      const startAudioElement = async (srcUrl, label) => {
+        startPlaybackWatchdog(label, srcUrl);
         audio.setAttribute('src', srcUrl);
         audio.playbackRate = song.type === 'episode' ? prefs.playbackRate || 1 : 1;
         audio.load();
@@ -747,32 +774,52 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
             audio.currentTime = savedPos;
           } catch {}
         }
-        await Promise.race([
-          audio.play(),
-          new Promise((_, reject) =>
-            window.setTimeout(() => {
-              const e = new Error(
-                'Audio took too long to start (10s). Tap Retry, or play the next track.'
-              );
-              e.name = 'PlaybackTimeoutError';
-              reject(e);
-            }, 10000)
-          ),
-        ]);
+        let timerId = null;
+        try {
+          await Promise.race([
+            audio.play(),
+            new Promise((_, reject) => {
+              timerId = window.setTimeout(() => {
+                const e = new Error('Audio took too long to start (10s).');
+                e.name = 'PlaybackTimeoutError';
+                reject(e);
+              }, 10000);
+            }),
+          ]);
+        } catch (err) {
+          err.readyState = audio.readyState;
+          err.networkState = audio.networkState;
+          err.mediaError = audio.error?.message || (audio.error?.code ? `mediaCode=${audio.error.code}` : '');
+          if (err?.name === 'PlaybackTimeoutError') {
+            try {
+              audio.pause();
+              audio.removeAttribute('src');
+              audio.load();
+            } catch {}
+          }
+          throw err;
+        } finally {
+          if (timerId) clearTimeout(timerId);
+        }
       };
 
+      let sourceLabel = 'unknown';
+      let streamTarget = '';
+
       try {
-        let streamTarget = '';
         let isDirectStream = false;
         if (song.type === 'episode' && song.streamUrl) {
           streamTarget = song.streamUrl;
+          sourceLabel = 'podcast';
         } else {
+          sourceLabel = hasTauriInvoke ? 'yt-dlp-call' : 'render-call';
           const info = await fetchAudioInfo(song.id);
           if (reqId !== playRequestIdRef.current) return;
 
           if (!info?.streamUrl) {
             throw new Error('Server did not return a valid audio stream URL.');
           }
+          sourceLabel = info.source || 'render-api';
           if (info.duration > 0) {
             setDuration(info.duration);
             cacheTracks([{ ...song, duration: info.duration }]);
@@ -784,24 +831,40 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
         const attempt = {
           reqId,
           song,
+          sourceLabel,
           isDirect: isDirectStream,
           fellBack: false,
           awaitingPlay: true,
+          directError: '',
         };
         playbackAttemptRef.current = attempt;
 
         try {
-          await startAudioElement(streamTarget);
+          await startAudioElement(streamTarget, sourceLabel);
         } catch (playErr) {
           if (reqId !== playRequestIdRef.current) return;
+          const directReason = [playErr?.message || String(playErr), playErr?.mediaError]
+            .filter(Boolean)
+            .join(' ');
+          attempt.directError = formatAudioDiag(sourceLabel, streamTarget, audio, directReason, playErr);
           const proxyUrl = song.type !== 'episode' ? fallbackAudioUrl(song.id) : '';
           if (attempt.isDirect && !attempt.fellBack && proxyUrl && streamTarget !== proxyUrl) {
-            console.warn('[VibeStream] Direct audio URL failed to play, falling back to /api/audio:', playErr?.message || playErr);
+            console.warn('[VibeStream] Direct audio URL failed, falling back to /api/audio:', attempt.directError);
             attempt.fellBack = true;
             attempt.isDirect = false;
-            await startAudioElement(proxyUrl);
+            streamTarget = proxyUrl;
+            sourceLabel = 'render-fallback';
+            try {
+              await startAudioElement(proxyUrl, sourceLabel);
+            } catch (fallbackErr) {
+              const fbReason = [fallbackErr?.message || String(fallbackErr), fallbackErr?.mediaError]
+                .filter(Boolean)
+                .join(' ');
+              const fbDiag = formatAudioDiag(sourceLabel, proxyUrl, audio, fbReason, fallbackErr);
+              throw new Error(`${attempt.directError} | Fallback: ${fbDiag}`);
+            }
           } else {
-            throw playErr;
+            throw new Error(attempt.directError);
           }
         } finally {
           if (playbackAttemptRef.current === attempt) {
@@ -825,12 +888,13 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
         if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
           setIsPlaying(false);
           setAudioError(
-            'Audio took too long to load. Check your connection, then tap Retry or play the next track.'
+            formatAudioDiag(sourceLabel, streamTarget, audio, 'Fetch timed out loading audio info.')
           );
           return;
         }
         setIsPlaying(false);
-        setAudioError(err.message || 'Audio playback failed or was blocked by the browser.');
+        const msg = err.message || 'Audio playback failed or was blocked by the browser.';
+        setAudioError(msg.startsWith('[') ? msg : formatAudioDiag(sourceLabel, streamTarget, audio, msg));
       } finally {
         if (reqId === playRequestIdRef.current) {
           setIsLoadingAudio(false);
@@ -1304,7 +1368,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     );
     showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
 
-if (user?.id) {
+    if (user?.id) {
       setSyncStatus('syncing');
       runOptimisticMutation({
         applyOptimistic: () => {},
@@ -1369,7 +1433,7 @@ if (user?.id) {
     }
   };
 
-const handleAddToPlaylist = (playlistId, songOrId) => {
+  const handleAddToPlaylist = (playlistId, songOrId) => {
     const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
     const songId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
     if (!songId) return;
@@ -1520,7 +1584,7 @@ const handleAddToPlaylist = (playlistId, songOrId) => {
 
   const handleToggleFollowArtist = (artist) => {
     if (!artist?.id) return;
-setFollowedArtistIds((prev) => {
+    setFollowedArtistIds((prev) => {
       const exists = prev.includes(artist.id);
       showToast(exists ? `Unfollowed ${artist.name} on this device` : `Following ${artist.name} on this device`);
       return exists ? prev.filter((id) => id !== artist.id) : [artist.id, ...prev];
@@ -1529,7 +1593,7 @@ setFollowedArtistIds((prev) => {
 
   const handleToggleSaveEpisode = (episode) => {
     if (!episode?.id) return;
-setSavedEpisodes((prev) => {
+    setSavedEpisodes((prev) => {
       const exists = prev.some((e) => e.id === episode.id);
       showToast(exists ? 'Removed from Your Episodes on this device' : 'Saved to Your Episodes on this device');
       return exists ? prev.filter((e) => e.id !== episode.id) : [episode, ...prev];
@@ -1631,7 +1695,7 @@ setSavedEpisodes((prev) => {
     document.documentElement.setAttribute('data-theme', prefs.theme);
   };
 
-return (
+  return (
     <div className="h-dvh w-full max-w-full bg-[#121212] text-white flex flex-col overflow-hidden overflow-x-clip">
       <div className="sr-only" aria-live="polite">
         {authAnnouncement}
@@ -1667,6 +1731,7 @@ return (
         ref={audioRef}
         preload="auto"
         playsInline
+        referrerPolicy="no-referrer"
         x-webkit-airplay="allow"
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
@@ -1713,6 +1778,9 @@ return (
         }}
         onEnded={handleNext}
         onPlay={() => {
+          // Wait for onPlaying before clearing watchdog or showing playing animation
+        }}
+        onPlaying={() => {
           if (playbackWatchdogRef.current) {
             clearTimeout(playbackWatchdogRef.current);
             playbackWatchdogRef.current = null;
@@ -1743,7 +1811,8 @@ return (
         }}
         onError={(e) => {
           const el = e.currentTarget;
-          if (!el.getAttribute('src')) return;
+          const currentSrc = el.getAttribute('src');
+          if (!currentSrc) return;
           const attempt = playbackAttemptRef.current;
           if (
             attempt &&
@@ -1780,16 +1849,25 @@ return (
           const code = el.error?.code;
           const messages = {
             1: 'Audio playback was aborted before completing.',
-            2: 'Network error while downloading the audio stream from /api/audio.',
+            2: 'Network error while downloading the audio stream.',
             3: 'Audio decode error — the extracted stream may be corrupted.',
-            4: 'Audio format or source is not supported or /api/audio returned an error.',
+            4: 'Audio format or source is not supported or server returned an error.',
           };
+          let host = 'unknown';
+          try {
+            host = new URL(currentSrc).hostname;
+          } catch {}
+          const label = attempt?.fellBack
+            ? 'render-fallback'
+            : attempt?.sourceLabel || 'audio';
           setIsLoadingAudio(false);
           setIsPlaying(false);
           setAudioError(
-            (code && messages[code]) ||
+            `[${label} | host=${host} | rs=${el.readyState} ns=${el.networkState}] ${
+              (code && messages[code]) ||
               el.error?.message ||
-              'Failed to play the audio stream from /api/audio.'
+              'Failed to play the audio stream.'
+            }`
           );
         }}
       />
@@ -2113,7 +2191,7 @@ return (
         onCreate={handleCreatePlaylist}
       />
 
-<AuthModal
+      <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
@@ -2210,5 +2288,3 @@ export default function App() {
     </ThemeProvider>
   );
 }
-
-
