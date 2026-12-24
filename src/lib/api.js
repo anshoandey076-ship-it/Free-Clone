@@ -1,7 +1,7 @@
 // Resolves backend API base URL cleanly across all targets:
 // - Uses VITE_API_BASE_URL when explicitly set in .env or CI
 // - Falls back to http://127.0.0.1:3002 when running locally in Tauri if VITE_API_BASE_URL isn't forced
-// - Falls back to https://vibestream-audio-api.onrender.com in Capacitor Android builds
+// - Falls back to https://catalyst-audio-api.onrender.com in Capacitor Android builds
 // - Uses relative `/api/...` during local Vite dev (`npm run dev`)
 
 const DEFAULT_LOCAL_API = 'http://127.0.0.1:3002';
@@ -36,6 +36,21 @@ function detectDefaultBase() {
   }
 
   return '';
+}
+
+function getNativeNewPipe() {
+  if (typeof window === 'undefined') return null;
+  const cap = window.Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+
+  const plugin = cap.Plugins?.NewPipe;
+  if (plugin && typeof plugin.getAudioUrl === 'function') {
+    return (videoId) => plugin.getAudioUrl({ videoId });
+  }
+  if (typeof cap.nativePromise === 'function') {
+    return (videoId) => cap.nativePromise('NewPipe', 'getAudioUrl', { videoId });
+  }
+  return null;
 }
 
 export const API_BASE = detectDefaultBase();
@@ -167,11 +182,13 @@ function buildRequest({ key, url, method, body, opts, init, ttl, cacheable = tru
     throw lastError;
   })();
 
-promise.finally(() => {
+  promise
+    .finally(() => {
       if (!opts.skipDedup && inFlight.get(key) === promise) {
         inFlight.delete(key);
       }
-    }).catch(() => {});
+    })
+    .catch(() => {});
 
   if (!opts.skipDedup) {
     inFlight.set(key, promise);
@@ -251,13 +268,34 @@ export function fallbackAudioUrl(songId) {
 }
 
 /**
- * Fetch resolved audio stream metadata (/api/audio-info) with a 25s timeout
- * and 1 automatic retry to survive Render cold starts.
+ * Fetch resolved audio stream metadata:
+ * - On native Android (Capacitor), extracts on-device via NewPipePlugin (no Render cold start).
+ * - On web/desktop, falls back to /api/audio-info with a 25s timeout and 1 retry.
  */
 export async function fetchAudioInfo(
   songId,
   { signal, timeoutMs = COLD_START_TIMEOUT_MS, retries = 1, retryDelayMs = 300 } = {}
 ) {
+  const nativeGetAudio = getNativeNewPipe();
+  if (nativeGetAudio) {
+    if (signal?.aborted) {
+      const abortErr = new Error('Audio request aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    const data = await nativeGetAudio(songId);
+    if (!data?.url) {
+      throw new Error('NewPipe did not return a valid audio URL.');
+    }
+    return {
+      streamUrl: data.url,
+      bitrate: Number(data.bitrate) || 0,
+      mimeType: data.mimeType || 'audio/mp4',
+      duration: Number(data.duration) || 0,
+      source: 'newpipe',
+    };
+  }
+
   const url = apiUrl(`/api/audio-info?id=${encodeURIComponent(songId)}`);
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt++) {
