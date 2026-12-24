@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NewPipePlugin.class);
         super.onCreate(savedInstanceState);
 
         // Allow continuous HTML5 <audio> playback without blocking track auto-advance
