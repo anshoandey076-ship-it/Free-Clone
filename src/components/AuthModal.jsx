@@ -42,60 +42,58 @@ function Mascot({ typing, revealed }) {
       aria-hidden="true"
       className={`auth-mascot ${typing ? 'is-typing' : ''} ${revealed ? 'is-revealed' : ''}`}
     >
-      <svg viewBox="0 0 96 96" className="w-20 h-20" fill="none">
-        {/* Big black panda ears */}
-        <circle cx="24" cy="24" r="12" fill="#141414" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
-        <circle cx="72" cy="24" r="12" fill="#141414" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
-        <circle cx="24" cy="24" r="6" fill="#262626" />
-        <circle cx="72" cy="24" r="6" fill="#262626" />
+      <svg viewBox="0 0 96 96" className="w-[76px] h-[76px]" fill="none">
+        {/* VibeStream studio headphone arc */}
+        <path
+          d="M17 50v-6a31 31 0 0 1 62 0v6"
+          stroke="#1ED760"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <rect x="12" y="45" width="7" height="14" rx="3.5" fill="#1ED760" />
+        <rect x="77" y="45" width="7" height="14" rx="3.5" fill="#1ED760" />
 
-        {/* Chubby white panda head */}
-        <ellipse cx="48" cy="52" rx="31" ry="28" fill="#F8FAFC" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
+        {/* Panda ears */}
+        <circle cx="26" cy="26" r="11" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
+        <circle cx="70" cy="26" r="11" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
+        <circle cx="26" cy="26" r="5" fill="#2A2A2A" />
+        <circle cx="70" cy="26" r="5" fill="#2A2A2A" />
 
-        {/* Cute rosy cheeks */}
-        <ellipse cx="26" cy="59" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.55" />
-        <ellipse cx="70" cy="59" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.55" />
+        {/* Warm listening-room off-white panda face */}
+        <ellipse cx="48" cy="53" rx="29" ry="26" fill="#F2F2F0" stroke="#121212" strokeWidth="2" />
 
         {/* Panda eye patches */}
-        <ellipse cx="35" cy="48" rx="9" ry="10.5" transform="rotate(-14 35 48)" fill="#181818" />
-        <ellipse cx="61" cy="48" rx="9" ry="10.5" transform="rotate(14 61 48)" fill="#181818" />
+        <ellipse cx="36" cy="49" rx="8.5" ry="10" transform="rotate(-12 36 49)" fill="#1C1C1C" />
+        <ellipse cx="60" cy="49" rx="8.5" ry="10" transform="rotate(12 60 49)" fill="#1C1C1C" />
 
         {/* Expressive eyes */}
         <g className="auth-mascot__eye auth-mascot__eye--left">
-          <circle cx="36" cy="47.5" r="4" fill="#FFFFFF" />
-          <circle cx="36.6" cy="47.2" r="2.1" fill="#111111" />
-          <circle cx="37.6" cy="46.1" r="0.9" fill="#FFFFFF" />
+          <circle cx="37" cy="48.5" r="3.6" fill="#FFFFFF" />
+          <circle cx="37.5" cy="48.5" r="1.8" fill="#121212" />
         </g>
         <g className="auth-mascot__eye auth-mascot__eye--right">
-          <circle cx="60" cy="47.5" r="4" fill="#FFFFFF" />
-          <circle cx="59.4" cy="47.2" r="2.1" fill="#111111" />
-          <circle cx="60.4" cy="46.1" r="0.9" fill="#FFFFFF" />
+          <circle cx="59" cy="48.5" r="3.6" fill="#FFFFFF" />
+          <circle cx="58.5" cy="48.5" r="1.8" fill="#121212" />
         </g>
 
-        {/* Cute panda nose & smile */}
-        <ellipse cx="48" cy="57" rx="4.5" ry="3" fill="#181818" />
+        {/* Nose & calm smile */}
+        <ellipse cx="48" cy="57.5" rx="4" ry="2.6" fill="#1C1C1C" />
         <path
-          d="M42.5 62.5c2.2 2.4 3.7 2.4 5.5 0c1.8 2.4 3.3 2.4 5.5 0"
-          stroke="#181818"
-          strokeWidth="2.1"
+          d="M43 62.5c2 2 3.3 2 5 0c1.7 2 3 2 5 0"
+          stroke="#1C1C1C"
+          strokeWidth="1.9"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
 
-        {/* Big panda hands/paws that slide up to cover eyes during password entry */}
+        {/* Big panda paws covering eyes on password entry, peeking on Show */}
         <g className="auth-mascot__paw auth-mascot__paw--left">
-          <ellipse cx="34" cy="48" rx="12" ry="10.5" transform="rotate(-10 34 48)" fill="#181818" stroke="rgba(255,255,255,0.2)" strokeWidth="1.2" />
-          <circle cx="29" cy="46" r="2.2" fill="#323232" />
-          <circle cx="34" cy="44" r="2.2" fill="#323232" />
-          <circle cx="39" cy="46" r="2.2" fill="#323232" />
-          <ellipse cx="34" cy="51.5" rx="4.5" ry="3.2" fill="#323232" />
+          <ellipse cx="35" cy="49" rx="11.5" ry="10" transform="rotate(-8 35 49)" fill="#1E1E1E" stroke="#121212" strokeWidth="1.8" />
+          <ellipse cx="35" cy="52" rx="4" ry="2.8" fill="#303030" />
         </g>
         <g className="auth-mascot__paw auth-mascot__paw--right">
-          <ellipse cx="62" cy="48" rx="12" ry="10.5" transform="rotate(10 62 48)" fill="#181818" stroke="rgba(255,255,255,0.2)" strokeWidth="1.2" />
-          <circle cx="57" cy="46" r="2.2" fill="#323232" />
-          <circle cx="62" cy="44" r="2.2" fill="#323232" />
-          <circle cx="67" cy="46" r="2.2" fill="#323232" />
-          <ellipse cx="62" cy="51.5" rx="4.5" ry="3.2" fill="#323232" />
+          <ellipse cx="61" cy="49" rx="11.5" ry="10" transform="rotate(8 61 49)" fill="#1E1E1E" stroke="#121212" strokeWidth="1.8" />
+          <ellipse cx="61" cy="52" rx="4" ry="2.8" fill="#303030" />
         </g>
       </svg>
     </div>
@@ -194,10 +192,10 @@ function SlideToLogin({ label, disabled, disabledReason, loading, success, onCom
 }
 
 function fieldClass(invalid) {
-  return `w-full h-12 rounded-lg bg-[#121212] border px-3.5 text-base sm:text-sm text-white placeholder-[#6b6b6b] outline-none transition-colors ${
+  return `w-full h-12 rounded-[12px] bg-[#111111] border px-3.5 text-base text-white placeholder-[#737373] outline-none transition-colors ${
     invalid
       ? 'border-[#FF4D4D] focus:border-[#FF4D4D]'
-      : 'border-white/10 focus:border-[#1ED760] focus:ring-2 focus:ring-[#1ED760]/25'
+      : 'border-white/[0.12] focus:border-[#1ED760] focus:ring-2 focus:ring-[#1ED760]/25'
   }`;
 }
 
@@ -697,7 +695,7 @@ export default function AuthModal({
         aria-labelledby={`${FORM_ID}-title`}
         aria-describedby={`${FORM_ID}-desc`}
         onClick={(event) => event.stopPropagation()}
-        className="privacy-glass w-full max-w-md rounded-2xl p-5 max-h-[calc(100dvh-32px)] overflow-y-auto"
+        className="privacy-glass w-full max-w-[420px] rounded-[20px] p-6 max-h-[calc(100dvh-32px)] overflow-y-auto animate-modal-enter"
       >
         <div className="relative mb-4">
           <div className="flex items-center justify-end gap-1 mb-1">
@@ -728,10 +726,13 @@ export default function AuthModal({
           </div>
           <div className="flex flex-col items-center text-center">
             <Mascot typing={passwordFocused} revealed={revealed} />
-            <h2 id={`${FORM_ID}-title`} className="text-xl font-bold text-white leading-6 mt-3">
+            <h2
+              id={`${FORM_ID}-title`}
+              className="text-xl font-semibold text-white leading-7 mt-2 text-balance"
+            >
               {title}
             </h2>
-            <p id={`${FORM_ID}-desc`} className="text-xs text-[#B3B3B3] mt-1">
+            <p id={`${FORM_ID}-desc`} className="text-xs text-[#A3A3A3] mt-1 max-w-[34ch] text-pretty">
               {subtitle}
             </p>
           </div>
@@ -872,25 +873,27 @@ export default function AuthModal({
               />
 
               {entry === 'email' && mode === 'signin' && (
-                <button
-                  type="button"
-                  data-loading={sendOtpFeedback.isLoading || undefined}
-                  data-success={sendOtpFeedback.isSuccess || undefined}
-                  onClick={() => {
-                    const target = normalizeEmail(email);
-                    if (!target || !emailValid) {
-                      setError('Enter a valid email address first.');
-                      emailRef.current?.focus?.();
-                      return;
-                    }
-                    setError('');
-                    sendOtpFeedback.run(() => beginOtpForEmail(target, 'signin'));
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-semibold text-white cursor-pointer btn-lift btn-press btn-focus"
-                >
-                  <Mail className="w-3.5 h-3.5 text-[#1ED760]" />
-                  <span>Send code to email</span>
-                </button>
+                <div className="flex items-center justify-between pt-0.5">
+                  <button
+                    type="button"
+                    data-loading={sendOtpFeedback.isLoading || undefined}
+                    data-success={sendOtpFeedback.isSuccess || undefined}
+                    onClick={() => {
+                      const target = normalizeEmail(email);
+                      if (!target || !emailValid) {
+                        setError('Enter a valid email address first.');
+                        emailRef.current?.focus?.();
+                        return;
+                      }
+                      setError('');
+                      sendOtpFeedback.run(() => beginOtpForEmail(target, 'signin'));
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1ED760] hover:underline cursor-pointer btn-press btn-focus"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Send code to email</span>
+                  </button>
+                </div>
               )}
 
               <MagneticButton containerRef={submitWrapRef} className="block w-full">
@@ -959,18 +962,13 @@ export default function AuthModal({
               </div>
             )}
 
-            <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-[#888]">
-              <span>
-                {entry === 'email'
-                  ? 'Guest mode keeps everything on this device.'
-                  : 'Legacy demo accounts only.'}
-              </span>
+            <div className="mt-4 flex items-center justify-center">
               <button
                 type="button"
                 onClick={toggleEntry}
-                className="text-[#B3B3B3] hover:text-white font-semibold cursor-pointer"
+                className="text-xs text-[#A3A3A3] hover:text-white font-medium cursor-pointer btn-press btn-focus"
               >
-                {entry === 'email' ? 'Use demo username' : 'Use email instead'}
+                {entry === 'email' ? 'Sign in with legacy username' : 'Use email instead'}
               </button>
             </div>
           </>
