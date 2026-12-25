@@ -212,6 +212,7 @@ export default function AuthModal({
   onClose,
   initialMode = 'signin',
   onAuthenticated,
+  asPage = false,
 }) {
   const [entry, setEntry] = useState('email');
   const [mode, setMode] = useState(initialMode === 'signup' ? 'signup' : 'signin');
@@ -691,19 +692,51 @@ export default function AuthModal({
 
   if (!isOpen) return null;
 
+  const wrapperClass = asPage
+    ? 'w-full min-h-[calc(100dvh-160px)] md:min-h-[calc(100dvh-96px)] flex flex-col items-center justify-center px-4 py-8 sm:py-12'
+    : 'fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4';
+
+  const cardClass = asPage
+    ? 'privacy-glass w-full max-w-[440px] rounded-[20px] p-6 sm:p-8'
+    : 'privacy-glass w-full max-w-[420px] rounded-[20px] p-6 max-h-[calc(100dvh-32px)] overflow-y-auto animate-modal-enter';
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
-      onClick={onClose}
+      className={wrapperClass}
+      onClick={asPage ? undefined : onClose}
     >
+      {asPage && (
+        <div className="w-full max-w-[440px] flex items-center justify-between mb-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-2 text-xs font-medium text-[#B3B3B3] hover:text-white transition-colors btn-press btn-focus"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to VibeStream</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="VibeStream Home"
+            className="inline-flex items-center gap-2 text-white hover:opacity-90 transition-opacity btn-press btn-focus"
+          >
+            <span className="w-7 h-7 rounded-md bg-[#1ED760] flex items-center justify-center">
+              <AudioLines className="w-4 h-4 text-black stroke-[2.5]" />
+            </span>
+            <span className="text-sm font-bold">VibeStream</span>
+          </button>
+        </div>
+      )}
+
       <div
         ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
+        role={asPage ? 'region' : 'dialog'}
+        aria-modal={asPage ? undefined : 'true'}
         aria-labelledby={`${FORM_ID}-title`}
         aria-describedby={`${FORM_ID}-desc`}
-        onClick={(event) => event.stopPropagation()}
-        className="privacy-glass w-full max-w-[420px] rounded-[20px] p-6 max-h-[calc(100dvh-32px)] overflow-y-auto animate-modal-enter"
+        onClick={asPage ? undefined : (event) => event.stopPropagation()}
+        className={cardClass}
       >
         <div className="relative mb-4">
           <div className="flex items-center justify-end gap-1 mb-1">
@@ -722,15 +755,17 @@ export default function AuthModal({
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              title="Close"
-              aria-label="Close sign in dialog"
-              className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {!asPage && (
+              <button
+                type="button"
+                onClick={onClose}
+                title="Close"
+                aria-label="Close sign in dialog"
+                className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
           <div className="flex flex-col items-center text-center">
             <Mascot typing={passwordFocused || (revealed && password.length > 0)} revealed={revealed} />

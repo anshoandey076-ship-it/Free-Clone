@@ -68,6 +68,14 @@ export function parsePathname(pathname = '/', search = '') {
     return { type: 'account' };
   }
 
+  if (clean === '/login' || clean === '/signin') {
+    return { type: 'login' };
+  }
+
+  if (clean === '/signup') {
+    return { type: 'signup' };
+  }
+
   if (clean === '/legal/privacy') {
     return { type: 'legal', page: 'privacy' };
   }
@@ -112,6 +120,10 @@ export function viewToPath(view) {
       return `/show/${encodeURIComponent(view.id || '')}`;
     case 'account':
       return '/account';
+    case 'login':
+      return '/login';
+    case 'signup':
+      return '/signup';
     case 'legal':
       return view.page === 'terms' ? '/legal/terms' : '/legal/privacy';
     case 'support':
@@ -147,6 +159,10 @@ export function getPageTitle(view, meta = {}) {
       return `${meta.showTitle || 'Podcast Show'} · ${base}`;
     case 'account':
       return `Account & Settings · ${base}`;
+    case 'login':
+      return `Sign In · ${base}`;
+    case 'signup':
+      return `Create Account · ${base}`;
     case 'legal':
       return view.page === 'terms' ? `Terms & Attribution · ${base}` : `Privacy Policy · ${base}`;
     case 'support':
@@ -189,6 +205,10 @@ export function getPageDescription(view, meta = {}) {
         : 'Stream podcast episodes with speed control and progress resume on VibeStream.';
     case 'account':
       return 'Manage your VibeStream profile, streaming quality, podcast playback speed, and accessibility settings.';
+    case 'login':
+      return 'Sign in to VibeStream to sync your liked songs and playlists across devices.';
+    case 'signup':
+      return 'Create a VibeStream account to save your liked songs and playlists across devices.';
     case 'legal':
       return view.page === 'terms'
         ? 'Read VibeStream terms of service, content attribution, and rights-holder contact information.'

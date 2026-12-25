@@ -1436,7 +1436,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     () => setSidebarCollapsed((c) => !c),
     []
   );
-  const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
+  const openAuthModal = useCallback(() => handleNavigate({ type: 'login' }), [handleNavigate]);
   const openEqualizer = useCallback(() => {
     setEqualizerMounted(true);
     setEqualizerOpen(true);
@@ -2400,7 +2400,20 @@ return (
                     : ''
               }`}
             >
-              {activeView.type === 'notfound' ? (
+              {activeView.type === 'login' || activeView.type === 'signup' ? (
+                <LazySuspense fallback={<LazyChunkSpinner />}>
+                  <AuthModal
+                    asPage
+                    isOpen
+                    initialMode={activeView.type === 'signup' ? 'signup' : 'signin'}
+                    onClose={() => handleNavigate({ type: 'home' })}
+                    onAuthenticated={(u) => {
+                      handleAuthenticated(u);
+                      handleNavigate({ type: 'home' });
+                    }}
+                  />
+                </LazySuspense>
+              ) : activeView.type === 'notfound' ? (
                 <LazySuspense fallback={<LazyChunkSpinner />}>
                   <NotFound onNavigate={handleNavigate} />
                 </LazySuspense>
