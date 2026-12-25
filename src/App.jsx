@@ -281,12 +281,12 @@ const [syncError, setSyncError] = useState(null);
     islandRevealRef.current = window.setTimeout(() => {
       setIslandVisible(true);
       islandRevealRef.current = null;
-    }, 280);
+    }, 250);
     morphTimeoutRef.current = window.setTimeout(() => {
       setPlayerMode('island');
       setIsMorphing(false);
       morphTimeoutRef.current = null;
-    }, 420);
+    }, 500);
   }, []);
   const [nowPlayingPanelOpen, setNowPlayingPanelOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -2727,6 +2727,7 @@ return (
             currentSong={currentSong}
             isPlaying={isPlaying}
             morphHidden={isMorphing && !islandVisible}
+            skipEnterAnimation={isMorphing || islandVisible}
             onTogglePlay={handleTogglePlay}
             onExpand={() => {
               if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);

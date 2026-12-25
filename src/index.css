@@ -253,7 +253,7 @@
   }
 
   .animate-fullscreen-enter {
-    animation: fullscreen-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: fullscreen-enter 0.46s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     will-change: transform, opacity;
   }
 

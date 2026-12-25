@@ -162,9 +162,9 @@ export default function NowPlayingFullscreen({
               offset: 0,
             },
             {
-              clipPath: `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px round 9999px)`,
+              clipPath: `inset(${topInset * 0.88}px ${rightInset * 0.88}px ${bottomInset * 0.88}px ${leftInset * 0.88}px round 48px)`,
               opacity: 1,
-              offset: 0.78,
+              offset: 0.62,
             },
             {
               clipPath: `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px round 9999px)`,
@@ -173,8 +173,8 @@ export default function NowPlayingFullscreen({
             },
           ],
           {
-            duration: 420,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            duration: 500,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
             fill: 'forwards',
           }
         )
@@ -184,11 +184,11 @@ export default function NowPlayingFullscreen({
         animations.push(
           chrome.animate(
             [
-              { opacity: 1, transform: 'translateY(0)' },
-              { opacity: 0, transform: 'translateY(-10px)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+              { opacity: 0, transform: 'translate3d(0, -10px, 0)' },
             ],
             {
-              duration: 180,
+              duration: 160,
               easing: 'cubic-bezier(0.4, 0, 1, 1)',
               fill: 'forwards',
             }
@@ -220,21 +220,21 @@ export default function NowPlayingFullscreen({
                   offset: 0,
                 },
                 {
-                  transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`,
-                  borderRadius: `${Math.round(8 / scale)}px`,
+                  transform: `translate3d(${dx * 0.92}px, ${dy * 0.92}px, 0) scale(${1 - (1 - scale) * 0.92})`,
+                  borderRadius: `${Math.round(8 / Math.max(scale, 0.08))}px`,
                   opacity: 1,
-                  offset: 0.84,
+                  offset: 0.68,
                 },
                 {
                   transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`,
-                  borderRadius: `${Math.round(8 / scale)}px`,
+                  borderRadius: `${Math.round(8 / Math.max(scale, 0.08))}px`,
                   opacity: 0,
                   offset: 1,
                 },
               ],
               {
-                duration: 410,
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                duration: 480,
+                easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
                 fill: 'forwards',
               }
             )

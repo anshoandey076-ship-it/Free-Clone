@@ -32,6 +32,7 @@ export default function DynamicIsland({
   onExpand,
   onClose,
   morphHidden = false,
+  skipEnterAnimation = false,
 }) {
   // Persisted (dragged) position in viewport coordinates; null = default top-center
   const [pos, setPos] = useState(readStoredPosition);
@@ -153,7 +154,10 @@ export default function DynamicIsland({
     ...(pos != null
       ? { left: pos.x, top: pos.y, transform: 'none', animation: 'none' }
       : {}),
-    ...(morphHidden ? { opacity: 0, pointerEvents: 'none' } : {}),
+    ...(skipEnterAnimation ? { animation: 'none' } : {}),
+    opacity: morphHidden ? 0 : 1,
+    transition: 'opacity 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+    ...(morphHidden ? { pointerEvents: 'none' } : {}),
   };
 
   return (
