@@ -1315,18 +1315,13 @@
     transform: translateY(0) scale(1);
   }
 
-  .auth-mascot.is-revealed .auth-mascot__paw--left {
+  .auth-mascot.is-revealed .auth-mascot__paw {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(42px) scale(0.92);
   }
 
-  .auth-mascot.is-revealed .auth-mascot__paw--right {
-    opacity: 1;
-    transform: translate(6px, 32px) rotate(14deg) scale(0.94);
-  }
-
-  .auth-mascot.is-revealed .auth-mascot__eye--right {
-    transform: scale(1.15);
+  .auth-mascot.is-revealed .auth-mascot__eye {
+    transform: scale(1.12);
   }
 
   /* Liquid heart slosh + settle */
