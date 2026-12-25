@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { SlidersHorizontal, Zap, Music, Headphones, Film, Mic, RotateCcw, X } from 'lucide-react';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 const EQ_PRESETS = {
   flat: { name: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], icon: SlidersHorizontal },
@@ -164,11 +165,22 @@ export default function EqualizerPanel({ isOpen, audioRef, onClose }) {
     handlePresetChange('flat');
   };
 
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col bg-[#1C1C1C] border border-[#7C7C7C]/30 rounded-md animate-fade-in">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Equalizer"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col bg-[#1C1C1C] border border-[#7C7C7C]/30 rounded-md animate-fade-in"
+      >
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
         <h2 className="text-lg font-bold text-white flex items-center gap-2">
           <SlidersHorizontal className="w-5 h-5 text-[#1ED760]" />

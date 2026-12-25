@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, Mic2, Loader2, Music2 } from 'lucide-react';
 import { fetchTrackLyrics } from '../lib/lyrics';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 export default function LyricsPanel({
   isOpen,
@@ -72,6 +73,8 @@ export default function LyricsPanel({
       });
     }
   }, [activeIndex]);
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 

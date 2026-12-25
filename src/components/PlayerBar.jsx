@@ -20,6 +20,7 @@ import {
   PanelRight,
   RotateCcw,
   RotateCw,
+  Maximize2,
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
@@ -90,7 +91,13 @@ export default function PlayerBar({
         <div className="flex items-center gap-3.5 min-w-0">
           {currentSong ? (
             <>
-              <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpenNowPlaying?.()}
+                aria-label="Expand full-screen player"
+                title="Full-screen player (F)"
+                className="group relative shrink-0 rounded-sm overflow-hidden cursor-pointer btn-press btn-focus"
+              >
                 <img
                   src={toWebpThumb(currentSong.cover, 96)}
                   alt={currentSong.title}
@@ -106,7 +113,10 @@ export default function PlayerBar({
                     isPlaying ? 'ring-1 ring-[#1ED760]/50' : 'ring-1 ring-[#7C7C7C]/20'
                   }`}
                 />
-              </div>
+                <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <Maximize2 className="w-3.5 h-3.5 text-white" />
+                </span>
+              </button>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <p className="text-[13px] font-semibold leading-tight text-white truncate">
@@ -390,6 +400,16 @@ export default function PlayerBar({
           <span className="hidden lg:inline-block text-[11px] text-[#B3B3B3] tabular-nums w-8 text-right">
             {volumePct}%
           </span>
+          <button
+            type="button"
+            onClick={() => currentSong && onOpenNowPlaying?.()}
+            disabled={!currentSong}
+            aria-label="Full-screen player"
+            title="Full-screen player (F)"
+            className="hidden md:flex p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-not-allowed btn-lift btn-press btn-focus"
+          >
+            <Maximize2 className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
@@ -451,7 +471,7 @@ export default function PlayerBar({
                 type="button"
                 onClick={() => onToggleLike(currentSong)}
                 aria-label={isLiked ? 'Unlike current song' : 'Like current song'}
-                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+                className="w-9 h-9 min-w-[36px] min-h-[36px] shrink-0 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               >
                 <Heart
                   className={`w-4 h-4 ${
@@ -463,7 +483,7 @@ export default function PlayerBar({
             <button
               type="button"
               onClick={onToggleLyrics}
-              className={`w-9 h-9 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+              className={`w-9 h-9 min-w-[36px] min-h-[36px] shrink-0 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                 lyricsOpen ? 'text-[#1ED760]' : 'text-[#B3B3B3] hover:text-white'
               }`}
               aria-label="Toggle lyrics"
@@ -473,7 +493,7 @@ export default function PlayerBar({
             <button
               type="button"
               onClick={onOpenQueue}
-              className="relative w-9 h-9 flex items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+              className="relative w-9 h-9 min-w-[36px] min-h-[36px] shrink-0 flex items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               aria-label={`Queue${queueLength > 0 ? ` (${queueLength})` : ''}`}
             >
               <ListMusic className="w-4 h-4" />
@@ -486,7 +506,7 @@ export default function PlayerBar({
             <button
               type="button"
               onClick={onOpenEqualizer}
-              className="hidden sm:inline-flex w-9 h-9 items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+              className="hidden sm:inline-flex w-9 h-9 min-w-[36px] min-h-[36px] shrink-0 items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               aria-label="Equalizer"
             >
               <SlidersHorizontal className="w-4 h-4" />
@@ -494,7 +514,7 @@ export default function PlayerBar({
             <button
               type="button"
               onClick={onOpenShare}
-              className="hidden sm:inline-flex w-9 h-9 items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+              className="hidden sm:inline-flex w-9 h-9 min-w-[36px] min-h-[36px] shrink-0 items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               aria-label="Share"
             >
               <Share2 className="w-4 h-4" />
@@ -503,7 +523,7 @@ export default function PlayerBar({
               type="button"
               onClick={onToggleMute}
               aria-label={isMuted ? 'Unmute' : 'Mute'}
-              className="w-9 h-9 flex items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
+              className="w-9 h-9 min-w-[36px] min-h-[36px] shrink-0 flex items-center justify-center rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
             >
               <VolumeIcon className="w-4 h-4" />
             </button>

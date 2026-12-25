@@ -10,7 +10,7 @@ export default function Footer({ onNavigate }) {
 
   return (
     <footer className="bg-[#121212] border-t border-[#7C7C7C]/30 px-4 sm:px-6 lg:px-8 py-10 text-[#B3B3B3] text-sm">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-[#7C7C7C]/20">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-8 pb-8 border-b border-[#7C7C7C]/20">
         {/* Brand */}
         <div className="space-y-3">
           <button
@@ -161,7 +161,7 @@ export default function Footer({ onNavigate }) {
             <li>
               <a
                 href="mailto:support@vibestream.app"
-                className="inline-flex items-center gap-1.5 hover:text-white transition-colors break-all"
+                className="inline-flex items-center gap-1.5 hover:text-white transition-colors break-words"
                 aria-label="Email support at support@vibestream.app"
               >
                 <Mail className="w-3.5 h-3.5 shrink-0" />

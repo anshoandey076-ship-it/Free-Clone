@@ -22,9 +22,7 @@ export const LegalView = lazy(() =>
 );
 
 export function LazySuspense({ children, fallback = null }) {
-  return (
-    <Suspense fallback={fallback ?? <div className="animate-fade-in" aria-hidden="true" />}>
-      <div className="animate-fade-in">{children}</div>
-    </Suspense>
-  );
+  // Render children directly inside Suspense without a transformed wrapper div so
+  // position: fixed overlays/modals inside keep the viewport as their containing block.
+  return <Suspense fallback={fallback}>{children}</Suspense>;
 }

@@ -173,7 +173,7 @@ export default function TopBar({
               }}
               placeholder="Search songs, artists, podcasts"
               aria-label="Search songs, artists, or podcasts"
-              className="input h-[40px] sm:h-[44px] pl-10 pr-9 text-body-md"
+              className="input h-[40px] sm:h-[44px] pl-10 pr-11 text-body-md"
             />
             {searchQuery ? (
               <button

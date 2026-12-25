@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import ActionButton from './ActionButton';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 const ACCENTS = ['#1ED760', '#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf'];
 
@@ -8,6 +9,8 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [accent, setAccent] = useState(ACCENTS[0]);
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -32,6 +35,9 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Create New Playlist"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md bg-[#1C1C1C] border border-[#7C7C7C]/30 rounded-md p-6"
       >

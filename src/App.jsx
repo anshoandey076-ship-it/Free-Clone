@@ -1146,7 +1146,10 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
 
       if (e.key === '/' && !isTyping && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        e.stopPropagation();
+        requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+        });
         return;
       }
 
@@ -1176,6 +1179,9 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
       } else if (e.key === 'l' || e.key === 'L') {
         e.preventDefault();
         handleSkipBy(15);
+      } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && currentSong) {
+        e.preventDefault();
+        setPlayerMode((m) => (m === 'fullscreen' ? 'hidden' : 'fullscreen'));
       } else if (e.key === '?') {
         e.preventDefault();
         setActiveView({ type: 'support' });
@@ -1183,7 +1189,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleTogglePlay, handleSkipBy, setActiveView]);
+  }, [handleTogglePlay, handleSkipBy, setActiveView, currentSong]);
 
   const handleNext = useCallback(() => {
     if (queue.length === 0) return;

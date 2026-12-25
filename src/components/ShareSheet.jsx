@@ -1,4 +1,6 @@
+import { useState, useRef, useEffect } from 'react';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
+import { useEscapeKey } from '../lib/useEscapeKey';
 import { X, Link2, Check, Twitter, Facebook, MessageSquare, Instagram, QrCode, Share2, Heart, ListMusic, Music, Send } from 'lucide-react';
 
 export default function ShareSheet({
@@ -135,6 +137,8 @@ export default function ShareSheet({
       color: '#007AFF',
     },
   ];
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
