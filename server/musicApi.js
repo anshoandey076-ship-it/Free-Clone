@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const execFileAsync = promisify(execFile);
 
@@ -590,11 +591,25 @@ function applyCorsHeaders(res) {
   );
 }
 
-function sendJson(res, status, payload) {
+function sendJson(res, status, payload, req = null) {
   applyCorsHeaders(res);
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify(payload));
+  const json = JSON.stringify(payload);
+  const accept = String(req?.headers?.['accept-encoding'] || '');
+  if (json.length >= 1024 && !res.getHeader('Content-Encoding')) {
+    if (/\bbr\b/i.test(accept)) {
+      res.setHeader('Content-Encoding', 'br');
+      res.setHeader('Vary', 'Accept-Encoding');
+      return res.end(zlib.brotliCompressSync(json));
+    }
+    if (/\bgzip\b/i.test(accept)) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      return res.end(zlib.gzipSync(json));
+    }
+  }
+  res.end(json);
 }
 
 // Simple in-memory sliding-window rate limiter (180 req/min per IP)
@@ -840,7 +855,7 @@ export function createMusicApiMiddleware() {
           };
         });
         setReadCacheHeaders(res, pathname);
-        return sendJson(res, 200, data);
+        return sendJson(res, 200, data, req);
       }
 
       if (pathname === '/api/podcasts') {
@@ -859,12 +874,12 @@ export function createMusicApiMiddleware() {
             total: page.total,
             hasMore: page.hasMore,
           },
-        });
+        }, req);
       }
 
       if (pathname === '/api/podcast') {
         const id = reqUrl.searchParams.get('id');
-        if (!id) return sendJson(res, 400, { error: 'Missing podcast id' });
+        if (!id) return sendJson(res, 400, { error: 'Missing podcast id' }, req);
         const { offset, limit } = parsePaginationParams(reqUrl.searchParams, 25, 60);
         const data = await cachedRead(`podcast:${id}`, readCacheTtl(pathname), () =>
           getPodcastDetails(id)
@@ -880,7 +895,7 @@ export function createMusicApiMiddleware() {
             total: page.total,
             hasMore: page.hasMore,
           },
-        });
+        }, req);
       }
 
       if (pathname === '/api/search') {
@@ -917,12 +932,12 @@ export function createMusicApiMiddleware() {
             podcastsTotal: podcastPage.total,
             hasMore: songPage.hasMore || artistPage.hasMore || podcastPage.hasMore,
           },
-        });
+        }, req);
       }
 
       if (pathname === '/api/artist') {
         const id = reqUrl.searchParams.get('id');
-        if (!id) return sendJson(res, 400, { error: 'Missing artist id' });
+        if (!id) return sendJson(res, 400, { error: 'Missing artist id' }, req);
         const { offset, limit } = parsePaginationParams(reqUrl.searchParams, 25, 60);
         const data = await cachedRead(`artist:${id}`, readCacheTtl(pathname), () =>
           getArtistDetails(id)
@@ -938,7 +953,7 @@ export function createMusicApiMiddleware() {
             total: page.total,
             hasMore: page.hasMore,
           },
-        });
+        }, req);
       }
 
       if (pathname === '/api/audio-info') {

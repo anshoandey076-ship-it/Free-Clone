@@ -662,7 +662,7 @@ if (event === 'SIGNED_OUT') {
   // Live debounced search when typing in top search bar
   useEffect(() => {
     const q = searchQuery.trim();
-    if (q) {
+    if (q.length >= 2) {
       setActiveView((prev) => (prev.type === 'search' ? prev : { type: 'search' }));
     }
     if (q.length < 2) {

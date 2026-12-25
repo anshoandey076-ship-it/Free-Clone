@@ -1,7 +1,35 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { createMusicApiMiddleware } from './server/musicApi.js';
+
+function brotliPrecompressPlugin() {
+  const compressible = /\.(js|css|html|svg|json)$/i;
+  return {
+    name: 'brotli-gzip-precompress',
+    apply: 'build',
+    closeBundle() {
+      const distDir = path.resolve('dist');
+      if (!fs.existsSync(distDir)) return;
+      const walk = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else if (entry.isFile() && compressible.test(entry.name)) {
+            const raw = fs.readFileSync(full);
+            if (raw.length < 1024) continue;
+            fs.writeFileSync(`${full}.br`, zlib.brotliCompressSync(raw));
+            fs.writeFileSync(`${full}.gz`, zlib.gzipSync(raw, { level: 9 }));
+          }
+        }
+      };
+      walk(distDir);
+    },
+  };
+}
 
 function musicApiPlugin() {
   const middleware = createMusicApiMiddleware();
@@ -26,7 +54,8 @@ function musicApiPlugin() {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), musicApiPlugin()],
+  base: process.env.VITE_CDN_BASE || '/',
+  plugins: [react(), tailwindcss(), musicApiPlugin(), brotliPrecompressPlugin()],
   server: {
     port: 3001,
     strictPort: true,

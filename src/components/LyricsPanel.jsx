@@ -1,36 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, Mic2, Loader2, Music2 } from 'lucide-react';
-
-function parseLrc(lrcText) {
-  if (!lrcText || typeof lrcText !== 'string') return [];
-  const lines = [];
-  const regex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
-
-  for (const rawLine of lrcText.split(/\r?\n/)) {
-    const matches = [...rawLine.matchAll(regex)];
-    if (matches.length === 0) continue;
-    const text = rawLine.replace(regex, '').trim();
-    if (!text) continue;
-    for (const m of matches) {
-      const mins = parseInt(m[1], 10);
-      const secs = parseInt(m[2], 10);
-      const msRaw = m[3] || '0';
-      const ms = parseInt(msRaw.padEnd(3, '0').slice(0, 3), 10);
-      lines.push({ time: mins * 60 + secs + ms / 1000, text });
-    }
-  }
-
-  return lines.sort((a, b) => a.time - b.time);
-}
-
-function cleanTrackTitle(title = '') {
-  return title
-    .replace(/\(feat\..*?\)/gi, '')
-    .replace(/\[.*?\]/g, '')
-    .replace(/\(Official.*?\)/gi, '')
-    .replace(/\(Lyric.*?\)/gi, '')
-    .trim();
-}
+import { fetchTrackLyrics } from '../lib/lyrics';
 
 export default function LyricsPanel({
   isOpen,
@@ -47,61 +17,34 @@ export default function LyricsPanel({
 
   useEffect(() => {
     if (!isOpen || !currentSong) return;
-    let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setSyncedLines([]);
     setPlainLyrics('');
     setError('');
 
-    const title = cleanTrackTitle(currentSong.title);
-    const artist = (currentSong.artist || '').split(',')[0].trim();
-
-    (async () => {
-      try {
-        const directUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`;
-        let res = await fetch(directUrl);
-        let data = res.ok ? await res.json() : null;
-
-        if (!data || (!data.syncedLyrics && !data.plainLyrics)) {
-          const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(`${title} ${artist}`.trim())}`;
-          const sRes = await fetch(searchUrl);
-          if (sRes.ok) {
-            const list = await sRes.json();
-            data =
-              list.find((item) => item.syncedLyrics) ||
-              list.find((item) => item.plainLyrics) ||
-              null;
-          }
-        }
-
-        if (cancelled) return;
-        if (!data) {
-          setError('No lyrics found for this track on LRCLIB.');
-          return;
-        }
-        if (data.syncedLyrics) {
-          const parsed = parseLrc(data.syncedLyrics);
-          if (parsed.length > 0) {
-            setSyncedLines(parsed);
-            return;
-          }
-        }
-        if (data.plainLyrics) {
-          setPlainLyrics(data.plainLyrics);
+    fetchTrackLyrics(currentSong, { signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if (result.syncedLines.length > 0) {
+          setSyncedLines(result.syncedLines);
+        } else if (result.plainLyrics) {
+          setPlainLyrics(result.plainLyrics);
         } else {
-          setError('No lyrics available for this track.');
+          setError('No lyrics found for this track on LRCLIB.');
         }
-      } catch {
-        if (!cancelled) {
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && err?.name !== 'AbortError') {
           setError('Could not reach LRCLIB lyrics service.');
         }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [isOpen, currentSong?.id]);
 

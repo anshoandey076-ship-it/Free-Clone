@@ -336,7 +336,7 @@ export default function MainContent({
   }
 
   // LIVE SEARCH RESULTS VIEW
-  if (normalizedQuery) {
+  if (normalizedQuery.length >= 2) {
     const {
       artists: searchArtists = [],
       podcasts: searchPodcasts = [],

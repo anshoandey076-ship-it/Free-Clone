@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMusicApiMiddleware } from './musicApi.js';
@@ -50,7 +51,28 @@ app.use(createMusicApiMiddleware());
 if (process.env.SERVE_STATIC === 'true') {
   const distDir = path.join(rootDir, 'dist');
 
-  // Gzip compression for static assets
+  // Serve pre-compressed Brotli (.br) static assets when supported, then gzip fallback
+  app.use((req, res, next) => {
+    if (req.method !== 'GET') return next();
+    const pathname = req.path;
+    if (!/\.(js|css|svg|json)$/i.test(pathname)) return next();
+    const accept = String(req.headers['accept-encoding'] || '');
+    if (!/\bbr\b/i.test(accept)) return next();
+    const safeRel = path.normalize(pathname).replace(/^(\.\.(\/|\\|$))+/, '');
+    const brPath = path.join(distDir, `${safeRel}.br`);
+    if (brPath.startsWith(distDir) && fs.existsSync(brPath)) {
+      res.setHeader('Content-Encoding', 'br');
+      res.setHeader('Vary', 'Accept-Encoding');
+      if (pathname.endsWith('.js')) res.type('application/javascript; charset=utf-8');
+      else if (pathname.endsWith('.css')) res.type('text/css; charset=utf-8');
+      else if (pathname.endsWith('.svg')) res.type('image/svg+xml');
+      else if (pathname.endsWith('.json')) res.type('application/json; charset=utf-8');
+      return res.sendFile(brPath);
+    }
+    return next();
+  });
+
+  // Gzip compression fallback for uncompressed static assets
   app.use(compression());
 
   app.use((req, res, next) => {
