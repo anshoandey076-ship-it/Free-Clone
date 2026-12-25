@@ -16,6 +16,80 @@ import {
   HelpCircle,
 } from 'lucide-react';
 
+const NAV_ITEMS = [
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'search', label: 'Search', icon: Search },
+  { id: 'library', label: 'Library', icon: Library },
+];
+
+function PrimaryNav({ activeType, collapsed, onSelect }) {
+  const itemRefs = React.useRef({});
+  const [indicator, setIndicator] = React.useState({ top: 0, height: 0, visible: false });
+
+  React.useLayoutEffect(() => {
+    const activeEl = itemRefs.current[activeType];
+    if (!activeEl) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    setIndicator({
+      top: activeEl.offsetTop,
+      height: activeEl.offsetHeight,
+      visible: true,
+    });
+  }, [activeType, collapsed]);
+
+  return (
+    <nav className="relative space-y-1" aria-label="Main navigation">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 right-0 rounded-md bg-[#242424] transition-[transform,height,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        style={{
+          top: 0,
+          height: indicator.height,
+          transform: `translate3d(0, ${indicator.top}px, 0)`,
+          opacity: indicator.visible ? 1 : 0,
+        }}
+      >
+        <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#1ED760]" />
+      </span>
+
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const isActive = activeType === item.id;
+        return (
+          <button
+            key={item.id}
+            ref={(el) => {
+              itemRefs.current[item.id] = el;
+            }}
+            type="button"
+            onClick={() => onSelect({ type: item.id })}
+            title={collapsed ? item.label : undefined}
+            aria-label={item.label}
+            className={`relative z-[1] w-full flex items-center ${
+              collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+            } py-2 rounded-md text-nav-link font-label font-spotify-ui transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+              isActive
+                ? 'text-white'
+                : 'text-[#B3B3B3] hover:text-white hover:bg-[#242424]/50'
+            }`}
+          >
+            <Icon
+              className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
+                isActive ? 'text-[#1ED760]' : ''
+              }`}
+            />
+            {!collapsed && (
+              <span className="text-label-md font-label font-spotify-ui">{item.label}</span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
 export default function Sidebar({
   activeView,
   onNavigate,
@@ -29,11 +103,6 @@ export default function Sidebar({
   onToggleCollapse,
 }) {
   const [libraryFilter, setLibraryFilter] = React.useState('all');
-  const navItems = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'search', label: 'Search', icon: Search },
-    { id: 'library', label: 'Library', icon: Library },
-  ];
 
   const handleNav = (view) => {
     onNavigate(view);
@@ -82,38 +151,11 @@ export default function Sidebar({
           )}
         </div>
 
-        <nav className="space-y-1" aria-label="Main navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeView.type === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNav({ type: item.id })}
-                title={collapsed ? item.label : undefined}
-                aria-label={item.label}
-                className={`relative w-full flex items-center ${
-                  collapsed ? 'justify-center px-2' : 'gap-3 px-3'
-                } py-2 rounded-md text-nav-link font-label font-spotify-ui transition-colors cursor-pointer btn-lift btn-press btn-focus ${
-                  isActive
-                    ? 'bg-[#242424] text-white'
-                    : 'text-[#B3B3B3] hover:text-white hover:bg-[#242424]/70'
-                }`}
-              >
-                {isActive && (
-                  <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#1ED760]" />
-                )}
-                <Icon
-                  className={`w-5 h-5 shrink-0 transition-colors ${
-                    isActive ? 'text-[#1ED760]' : ''
-                  }`}
-                />
-                {!collapsed && <span className="text-label-md font-label font-spotify-ui">{item.label}</span>}
-              </button>
-            );
-          })}
-        </nav>
+        <PrimaryNav
+          activeType={activeView.type}
+          collapsed={collapsed}
+          onSelect={handleNav}
+        />
       </div>
 
       {/* Library: Liked Songs + Episodes + Created Playlists */}
