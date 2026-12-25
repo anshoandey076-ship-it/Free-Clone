@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import {
   Play,
   Pause,
@@ -195,6 +195,28 @@ export default function MainContent({
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
 
+  // Incremental UI pagination limits to keep DOM fast on large lists
+  const [searchSongsLimit, setSearchSongsLimit] = useState(12);
+  const [likedLimit, setLikedLimit] = useState(20);
+  const [playlistLimit, setPlaylistLimit] = useState(25);
+  const [artistLimit, setArtistLimit] = useState(15);
+  const deferredPlaylistFilter = useDeferredValue(playlistFilter);
+
+  const normalizedQuery = searchQuery.trim();
+
+  useEffect(() => {
+    setSearchSongsLimit(12);
+  }, [normalizedQuery]);
+
+  useEffect(() => {
+    setPlaylistLimit(25);
+    setPlaylistFilter('');
+  }, [activeView.id, activeView.type]);
+
+  useEffect(() => {
+    setArtistLimit(15);
+  }, [artistDetail?.artist?.id]);
+
   const savedEpisodeIds = useMemo(
     () => savedEpisodes.map((ep) => ep.id),
     [savedEpisodes]
@@ -212,8 +234,6 @@ export default function MainContent({
     () => likedIds.map((id) => trackMap[id]).filter(Boolean),
     [likedIds, trackMap]
   );
-
-  const normalizedQuery = searchQuery.trim();
 
   // Memoized search view data (computed always; only used when normalizedQuery is truthy)
   const matchingPlaylists = useMemo(
@@ -552,7 +572,7 @@ export default function MainContent({
                     All matching tracks
                   </h2>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3">
-                    {searchSongs.map((song) => (
+                    {searchSongs.slice(0, searchSongsLimit).map((song) => (
                       <SongCard
                         key={song.id}
                         song={song}
@@ -573,6 +593,17 @@ export default function MainContent({
                       />
                     ))}
                   </div>
+                  {searchSongs.length > searchSongsLimit && (
+                    <div className="mt-4 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setSearchSongsLimit((n) => n + 12)}
+                        className="btn-secondary h-[40px] px-6 text-xs btn-lift btn-press btn-focus"
+                      >
+                        Show more ({searchSongs.length - searchSongsLimit} remaining)
+                      </button>
+                    </div>
+                  )}
                 </section>
               )}
             </>
@@ -875,7 +906,7 @@ export default function MainContent({
           ) : (
             <div className="space-y-0.5">
               <TrackTableHeader />
-              {likedSongs.map((song, idx) => (
+              {likedSongs.slice(0, likedLimit).map((song, idx) => (
                 <TrackRow
                   key={song.id}
                   song={song}
@@ -894,6 +925,17 @@ export default function MainContent({
                   onAddSongToPlaylistMenu={onAddToPlaylist}
                 />
               ))}
+              {likedSongs.length > likedLimit && (
+                <div className="pt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setLikedLimit((n) => n + 20)}
+                    className="btn-secondary h-[40px] px-6 text-xs btn-lift btn-press btn-focus"
+                  >
+                    Show more ({likedSongs.length - likedLimit} remaining)
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -921,9 +963,9 @@ export default function MainContent({
 
     const baseSongs = playlist.songIds.map((id) => trackMap[id]).filter(Boolean);
     const totalDuration = baseSongs.reduce((acc, s) => acc + (s.duration || 0), 0);
-    const filteredSongs = playlistFilter.trim()
+    const filteredSongs = deferredPlaylistFilter.trim()
       ? baseSongs.filter((s) => {
-          const needle = playlistFilter.trim().toLowerCase();
+          const needle = deferredPlaylistFilter.trim().toLowerCase();
           return (
             s.title?.toLowerCase().includes(needle) ||
             s.artist?.toLowerCase().includes(needle) ||
@@ -1098,7 +1140,7 @@ export default function MainContent({
           ) : (
             <div className="space-y-0.5">
               <TrackTableHeader />
-              {displayedSongs.map((song, idx) => (
+              {displayedSongs.slice(0, playlistLimit).map((song, idx) => (
                 <TrackRow
                   key={song.id}
                   song={song}
@@ -1130,6 +1172,17 @@ export default function MainContent({
                   }
                 />
               ))}
+              {displayedSongs.length > playlistLimit && (
+                <div className="pt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setPlaylistLimit((n) => n + 25)}
+                    className="btn-secondary h-[40px] px-6 text-xs btn-lift btn-press btn-focus"
+                  >
+                    Show more ({displayedSongs.length - playlistLimit} remaining)
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -1268,7 +1321,7 @@ export default function MainContent({
           </h2>
           <div className="space-y-0.5">
             <TrackTableHeader />
-            {artistSongs.map((song, idx) => (
+            {artistSongs.slice(0, artistLimit).map((song, idx) => (
               <TrackRow
                 key={song.id}
                 song={song}
@@ -1287,6 +1340,17 @@ export default function MainContent({
                 onAddSongToPlaylistMenu={onAddToPlaylist}
               />
             ))}
+            {artistSongs.length > artistLimit && (
+              <div className="pt-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setArtistLimit((n) => n + 15)}
+                  className="btn-secondary h-[40px] px-6 text-xs btn-lift btn-press btn-focus"
+                >
+                  Show more ({artistSongs.length - artistLimit} remaining)
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

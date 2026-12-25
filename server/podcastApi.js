@@ -100,7 +100,7 @@ export function parsePodcastRss(xml, showMeta = {}) {
   let match;
   let count = 0;
 
-  while ((match = itemRegex.exec(xml)) !== null && count < 25) {
+  while ((match = itemRegex.exec(xml)) !== null && count < 60) {
     const block = match[1];
     const audioUrl = extractAttr(block, 'enclosure', 'url');
     if (!audioUrl || !isSafeFeedUrl(audioUrl)) continue;

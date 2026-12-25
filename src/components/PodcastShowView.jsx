@@ -52,6 +52,12 @@ export default function PodcastShowView({
   onPlayEpisode,
   onToggleSaveEpisode,
 }) {
+  const [visibleCount, setVisibleCount] = React.useState(15);
+
+  React.useEffect(() => {
+    setVisibleCount(15);
+  }, [showDetail?.show?.id]);
+
   if (loading) {
     return (
       <div className="p-6 flex items-center gap-3 text-[#B3B3B3]">
@@ -143,7 +149,7 @@ export default function PodcastShowView({
           </div>
         ) : (
           <div className="space-y-3">
-            {episodes.map((ep) => {
+            {episodes.slice(0, visibleCount).map((ep) => {
               const isCurrent = currentSong?.id === ep.id;
               const isSaved = savedEpisodeIds.includes(ep.id);
               const progress = episodeProgress[ep.id] || 0;
@@ -233,6 +239,17 @@ export default function PodcastShowView({
                 </article>
               );
             })}
+            {episodes.length > visibleCount && (
+              <div className="pt-3 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((n) => n + 15)}
+                  className="btn-secondary h-[40px] px-6 text-xs btn-lift btn-press btn-focus"
+                >
+                  Load more episodes ({episodes.length - visibleCount} remaining)
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

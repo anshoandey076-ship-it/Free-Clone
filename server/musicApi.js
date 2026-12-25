@@ -182,11 +182,11 @@ export async function searchMusic(query) {
     const songs = rawSongs
       .map((item) => mapSongItem(item, 'Music'))
       .filter(Boolean)
-      .slice(0, 20);
+      .slice(0, 30);
 
     const rawArtists =
       artistRes?.artists?.contents || artistRes?.contents?.[0]?.contents || [];
-    const artists = rawArtists.map(mapArtistItem).filter(Boolean).slice(0, 8);
+    const artists = rawArtists.map(mapArtistItem).filter(Boolean).slice(0, 12);
 
     if (songs.length > 0 || artists.length > 0) {
       return { songs, artists };
@@ -766,6 +766,31 @@ function setReadCacheHeaders(res, pathname) {
   );
 }
 
+export function parsePaginationParams(searchParams, defaultLimit = 20, maxLimit = 50) {
+  const rawOffset = Number(searchParams.get('offset'));
+  const rawLimit = Number(searchParams.get('limit'));
+  const hasOffset = searchParams.has('offset') && Number.isFinite(rawOffset);
+  const hasLimit = searchParams.has('limit') && Number.isFinite(rawLimit);
+  const offset = hasOffset ? Math.max(0, Math.floor(rawOffset)) : 0;
+  const limit = hasLimit
+    ? Math.max(1, Math.min(maxLimit, Math.floor(rawLimit)))
+    : defaultLimit;
+  return { offset, limit, requested: hasOffset || hasLimit };
+}
+
+export function paginateList(items = [], offset = 0, limit = 20) {
+  const list = Array.isArray(items) ? items : [];
+  const total = list.length;
+  const slice = list.slice(offset, offset + limit);
+  return {
+    items: slice,
+    total,
+    offset,
+    limit,
+    hasMore: offset + slice.length < total,
+  };
+}
+
 export function createMusicApiMiddleware() {
   return async function musicApiMiddleware(req, res, next) {
     // Cheap liveness/warm-up endpoint (also used by the Vite dev middleware).
@@ -820,26 +845,48 @@ export function createMusicApiMiddleware() {
 
       if (pathname === '/api/podcasts') {
         const q = reqUrl.searchParams.get('q') || '';
-        const data = await cachedRead(`podcasts:${q}`, readCacheTtl(pathname), async () =>
+        const { offset, limit } = parsePaginationParams(reqUrl.searchParams, 12, 24);
+        const list = await cachedRead(`podcasts:${q}`, readCacheTtl(pathname), async () =>
           q ? await searchPodcasts(q) : await getPopularPodcasts()
         );
+        const page = paginateList(list, offset, limit);
         setReadCacheHeaders(res, pathname);
-        return sendJson(res, 200, { podcasts: data });
+        return sendJson(res, 200, {
+          podcasts: page.items,
+          pagination: {
+            offset: page.offset,
+            limit: page.limit,
+            total: page.total,
+            hasMore: page.hasMore,
+          },
+        });
       }
 
       if (pathname === '/api/podcast') {
         const id = reqUrl.searchParams.get('id');
         if (!id) return sendJson(res, 400, { error: 'Missing podcast id' });
+        const { offset, limit } = parsePaginationParams(reqUrl.searchParams, 25, 60);
         const data = await cachedRead(`podcast:${id}`, readCacheTtl(pathname), () =>
           getPodcastDetails(id)
         );
+        const page = paginateList(data.episodes, offset, limit);
         setReadCacheHeaders(res, pathname);
-        return sendJson(res, 200, data);
+        return sendJson(res, 200, {
+          show: data.show,
+          episodes: page.items,
+          pagination: {
+            offset: page.offset,
+            limit: page.limit,
+            total: page.total,
+            hasMore: page.hasMore,
+          },
+        });
       }
 
       if (pathname === '/api/search') {
         const rawQ = reqUrl.searchParams.get('q') || '';
         const q = rawQ.trim();
+        const { offset, limit } = parsePaginationParams(reqUrl.searchParams, 20, 30);
         const cacheKey = `search:${q.toLowerCase()}`;
         const data = await cachedRead(cacheKey, readCacheTtl(pathname), async () => {
           const [musicRes, podRes] = await Promise.allSettled([
@@ -854,18 +901,44 @@ export function createMusicApiMiddleware() {
             podcasts: podRes.status === 'fulfilled' ? podRes.value : [],
           };
         });
+        const songPage = paginateList(data.songs, offset, limit);
+        const artistPage = paginateList(data.artists, offset, limit);
+        const podcastPage = paginateList(data.podcasts, offset, limit);
         setReadCacheHeaders(res, pathname);
-        return sendJson(res, 200, data);
+        return sendJson(res, 200, {
+          songs: songPage.items,
+          artists: artistPage.items,
+          podcasts: podcastPage.items,
+          pagination: {
+            offset,
+            limit,
+            songsTotal: songPage.total,
+            artistsTotal: artistPage.total,
+            podcastsTotal: podcastPage.total,
+            hasMore: songPage.hasMore || artistPage.hasMore || podcastPage.hasMore,
+          },
+        });
       }
 
       if (pathname === '/api/artist') {
         const id = reqUrl.searchParams.get('id');
         if (!id) return sendJson(res, 400, { error: 'Missing artist id' });
+        const { offset, limit } = parsePaginationParams(reqUrl.searchParams, 25, 60);
         const data = await cachedRead(`artist:${id}`, readCacheTtl(pathname), () =>
           getArtistDetails(id)
         );
+        const page = paginateList(data.songs, offset, limit);
         setReadCacheHeaders(res, pathname);
-        return sendJson(res, 200, data);
+        return sendJson(res, 200, {
+          artist: data.artist,
+          songs: page.items,
+          pagination: {
+            offset: page.offset,
+            limit: page.limit,
+            total: page.total,
+            hasMore: page.hasMore,
+          },
+        });
       }
 
       if (pathname === '/api/audio-info') {
