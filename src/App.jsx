@@ -1433,6 +1433,58 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     (rate) => setPrefs((prev) => ({ ...prev, playbackRate: rate })),
     []
   );
+  const handleNavigate = useCallback(
+    (view) => {
+      if (playerModeRef.current === 'fullscreen') {
+        triggerIslandMorph();
+      }
+      setActiveView(view);
+      if (view.type !== 'search') {
+        setSearchQuery('');
+      }
+      if (playerMode === 'fullscreen') {
+        setPlayerMode('island');
+      }
+    },
+    [setActiveView, triggerIslandMorph, playerMode]
+  );
+
+  const handleGoBack = useCallback(() => {
+    if (playerMode === 'fullscreen') {
+      setPlayerMode('island');
+    }
+    setNavHistory((prev) => {
+      if (prev.index <= 0) return prev;
+      const nextIndex = prev.index - 1;
+      const target = prev.stack[nextIndex] || { type: 'home' };
+      if (target.type !== 'search') {
+        setSearchQuery('');
+      }
+      if (typeof window !== 'undefined') {
+        window.history.pushState(target, '', viewToPath(target));
+      }
+      return { ...prev, index: nextIndex, dir: 'back' };
+    });
+  }, [playerMode]);
+
+  const handleGoForward = useCallback(() => {
+    if (playerMode === 'fullscreen') {
+      setPlayerMode('island');
+    }
+    setNavHistory((prev) => {
+      if (prev.index >= prev.stack.length - 1) return prev;
+      const nextIndex = prev.index + 1;
+      const target = prev.stack[nextIndex] || { type: 'home' };
+      if (target.type !== 'search') {
+        setSearchQuery('');
+      }
+      if (typeof window !== 'undefined') {
+        window.history.pushState(target, '', viewToPath(target));
+      }
+      return { ...prev, index: nextIndex, dir: 'forward' };
+    });
+  }, [playerMode]);
+
   const handleSelectArtist = useCallback(
     (id) => handleNavigate({ type: 'artist', id }),
     [handleNavigate]
@@ -1895,58 +1947,6 @@ if (user?.id) {
     },
     [playlists, showToast, user]
   );
-
-  const handleNavigate = useCallback(
-    (view) => {
-      if (playerModeRef.current === 'fullscreen') {
-        triggerIslandMorph();
-      }
-      setActiveView(view);
-      if (view.type !== 'search') {
-        setSearchQuery('');
-      }
-      if (playerMode === 'fullscreen') {
-        setPlayerMode('island');
-      }
-    },
-    [setActiveView, playerMode]
-  );
-
-  const handleGoBack = useCallback(() => {
-    if (playerMode === 'fullscreen') {
-      setPlayerMode('island');
-    }
-    setNavHistory((prev) => {
-      if (prev.index <= 0) return prev;
-      const nextIndex = prev.index - 1;
-      const target = prev.stack[nextIndex] || { type: 'home' };
-      if (target.type !== 'search') {
-        setSearchQuery('');
-      }
-      if (typeof window !== 'undefined') {
-        window.history.pushState(target, '', viewToPath(target));
-      }
-      return { ...prev, index: nextIndex, dir: 'back' };
-    });
-  }, [playerMode]);
-
-  const handleGoForward = useCallback(() => {
-    if (playerMode === 'fullscreen') {
-      setPlayerMode('island');
-    }
-    setNavHistory((prev) => {
-      if (prev.index >= prev.stack.length - 1) return prev;
-      const nextIndex = prev.index + 1;
-      const target = prev.stack[nextIndex] || { type: 'home' };
-      if (target.type !== 'search') {
-        setSearchQuery('');
-      }
-      if (typeof window !== 'undefined') {
-        window.history.pushState(target, '', viewToPath(target));
-      }
-      return { ...prev, index: nextIndex, dir: 'forward' };
-    });
-  }, [playerMode]);
 
   const handleCycleRepeat = useCallback(() => {
     setRepeatMode((prev) =>
