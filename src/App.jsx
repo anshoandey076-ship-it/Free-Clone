@@ -1239,10 +1239,11 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
 
   const handlePlayArtist = useCallback(async (artistId) => {
     try {
-      const res = await fetch(apiUrl(`/api/artist?id=${encodeURIComponent(artistId)}`));
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.songs?.length > 0) {
+      const data = await apiRequest(
+        `/api/artist?id=${encodeURIComponent(artistId)}`,
+        { ttl: 300000 }
+      );
+      if (data?.songs?.length > 0) {
         handlePlayQueue(data.songs, 0);
       }
     } catch {
