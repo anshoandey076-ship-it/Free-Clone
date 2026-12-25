@@ -5,6 +5,17 @@ let popularPodcastsCache = { data: null, expiresAt: 0 };
 const searchCache = new Map();
 const showCache = new Map();
 
+// Simple LRU eviction for unbounded caches. Caps at ~200 entries; oldest
+// (first-inserted) entry is evicted when full. Uses Map's insertion-order.
+const LRU_MAX = 200;
+function setWithEviction(cache, key, value) {
+  if (cache.size >= LRU_MAX) {
+    const firstKey = cache.keys().next().value;
+    cache.delete(firstKey);
+  }
+  cache.set(key, value);
+}
+
 export function isSafeFeedUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -183,7 +194,7 @@ export async function searchPodcasts(query = 'music technology') {
     .map(mapItunesPodcast)
     .filter((p) => p && p.feedUrl && isSafeFeedUrl(p.feedUrl));
 
-  searchCache.set(cacheKey, {
+  setWithEviction(searchCache, cacheKey, {
     data: results,
     expiresAt: Date.now() + PODCAST_CACHE_TTL_MS,
   });
@@ -256,7 +267,7 @@ export async function getPodcastDetails(collectionId) {
   }
 
   const parsed = parsePodcastRss(xml, meta);
-  showCache.set(id, {
+  setWithEviction(showCache, id, {
     data: parsed,
     expiresAt: Date.now() + PODCAST_CACHE_TTL_MS,
   });

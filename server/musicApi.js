@@ -34,6 +34,17 @@ const STREAM_CANDIDATE_TTL_MS = 20 * 60 * 1000;
 const HOME_TTL_MS = 10 * 60 * 1000;
 const AUDIO_CACHE_DIR = path.join(os.tmpdir(), 'catalyst-audio-cache');
 
+// Simple LRU eviction for unbounded caches. Caps at ~200 entries; oldest
+// (first-inserted) entry is evicted when full. Uses Map's insertion-order.
+const LRU_MAX = 200;
+function setWithEviction(cache, key, value) {
+  if (cache.size >= LRU_MAX) {
+    const firstKey = cache.keys().next().value;
+    cache.delete(firstKey);
+  }
+  cache.set(key, value);
+}
+
 async function ensureCacheDir() {
   await fsp.mkdir(AUDIO_CACHE_DIR, { recursive: true });
 }
@@ -275,7 +286,7 @@ export async function getArtistDetails(artistId) {
 }
 
 function rememberStreamCandidate(videoId, candidate) {
-  streamCandidateCache.set(videoId, { ...candidate, expiresAt: Date.now() + STREAM_CANDIDATE_TTL_MS });
+  setWithEviction(streamCandidateCache, videoId, { ...candidate, expiresAt: Date.now() + STREAM_CANDIDATE_TTL_MS });
   return candidate;
 }
 
@@ -513,7 +524,7 @@ export async function ensureAudioOnlyFile(rawVideoId) {
       try {
         const candidate = await resolveStreamCandidate(videoId);
         duration = candidate.duration || 0;
-        metaCache.set(videoId, { duration });
+        setWithEviction(metaCache, videoId, { duration });
 
         // Extract ONLY audio stream (-vn -c:a copy) into faststart MP4 audio container
         await execFileAsync(
@@ -730,7 +741,7 @@ async function cachedRead(key, ttl, builder) {
   const promise = (async () => {
     try {
       const data = await builder();
-      readCache.set(key, { data, expiry: Date.now() + ttl });
+      setWithEviction(readCache, key, { data, expiry: Date.now() + ttl });
       return data;
     } catch (error) {
       readCache.delete(key);
