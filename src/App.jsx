@@ -2502,8 +2502,9 @@ return (
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-[148px] md:bottom-[104px] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1ED760] text-[#000000] text-xs font-bold flex items-center gap-3 shadow-lg animate-fade-in"
+          className="fixed bottom-[156px] md:bottom-[104px] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#242424] text-white border border-[#1ED760]/40 text-xs font-semibold flex items-center gap-3 shadow-[0_12px_32px_rgba(0,0,0,0.45)] animate-fade-in"
         >
+          <span className="w-2 h-2 rounded-full bg-[#1ED760] shrink-0" aria-hidden="true" />
           <span>{typeof toastMsg === 'string' ? toastMsg : toastMsg.text}</span>
           {typeof toastMsg === 'object' && toastMsg.actionLabel && (
             <button
@@ -2513,7 +2514,7 @@ return (
                 setToastMsg(null);
                 if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
               }}
-              className="px-2.5 py-0.5 rounded-full bg-[#000000] text-[#1ED760] text-[11px] font-extrabold hover:opacity-90 cursor-pointer btn-press btn-focus"
+              className="px-2.5 py-0.5 rounded-full bg-[#1ED760] text-[#000000] text-[11px] font-bold hover:opacity-90 cursor-pointer btn-press btn-focus"
             >
               {toastMsg.actionLabel}
             </button>

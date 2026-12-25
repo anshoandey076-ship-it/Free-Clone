@@ -105,10 +105,10 @@ export default function TopBar({
             disabled={!canGoBack}
             aria-label="Go back"
             title="Back"
-            className={`w-9 h-9 rounded-full flex items-center justify-center border border-white/10 transition-colors ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
               canGoBack
-                ? 'bg-[#242424] hover:bg-[#2c2c2c] text-white cursor-pointer'
-                : 'bg-[#1C1C1C] text-[#6a6a6a] cursor-not-allowed'
+                ? 'bg-[#242424] hover:bg-[#2c2c2c] border-white/15 text-white cursor-pointer'
+                : 'bg-[#1C1C1C] border-white/10 text-[#949494] cursor-not-allowed'
             } btn-lift btn-press btn-focus`}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -119,10 +119,10 @@ export default function TopBar({
             disabled={!canGoForward}
             aria-label="Go forward"
             title="Forward"
-            className={`w-9 h-9 rounded-full flex items-center justify-center border border-white/10 transition-colors ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
               canGoForward
-                ? 'bg-[#242424] hover:bg-[#2c2c2c] text-white cursor-pointer'
-                : 'bg-[#1C1C1C] text-[#6a6a6a] cursor-not-allowed'
+                ? 'bg-[#242424] hover:bg-[#2c2c2c] border-white/15 text-white cursor-pointer'
+                : 'bg-[#1C1C1C] border-white/10 text-[#949494] cursor-not-allowed'
             } btn-lift btn-press btn-focus`}
           >
             <ChevronRight className="w-4 h-4" />

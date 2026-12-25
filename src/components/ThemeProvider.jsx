@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { Moon, Contrast } from 'lucide-react';
 
 const ThemeContext = createContext(null);
 
 const THEMES = {
   dark: {
     name: 'Spotify Dark',
-    icon: '🌙',
+    icon: 'moon',
     colors: {
       bgBase: '#121212',
       bgSurface: '#121212',
@@ -28,7 +29,7 @@ const THEMES = {
   },
   highContrast: {
     name: 'High Contrast',
-    icon: '🔆',
+    icon: 'contrast',
     colors: {
       bgBase: '#000000',
       bgSurface: '#000000',
@@ -119,15 +120,16 @@ export function useTheme() {
 export function ThemeToggle() {
   const { theme, toggleTheme, themes } = useTheme();
   const currentTheme = themes[theme];
+  const Icon = currentTheme.icon === 'contrast' ? Contrast : Moon;
 
   return (
     <button
       onClick={toggleTheme}
-      className="relative p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+      className="relative p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer btn-lift btn-press btn-focus"
       aria-label={`Current theme: ${currentTheme.name}. Click to cycle.`}
       title={`Theme: ${currentTheme.name}`}
     >
-      <span className="text-xl">{currentTheme.icon}</span>
+      <Icon className="w-4 h-4" aria-hidden="true" />
       <span className="sr-only">{currentTheme.name}</span>
     </button>
   );
@@ -137,22 +139,26 @@ export function ThemeSelector() {
   const { theme, setTheme, themes } = useTheme();
 
   return (
-    <div className="flex items-center gap-2">
-      {Object.entries(themes).map(([key, value]) => (
-        <button
-          key={key}
-          onClick={() => setTheme(key)}
-          className={`relative px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
-            theme === key
-              ? 'bg-[#1ED760]/20 border border-[#1ED760]/50 text-[#1ED760]'
-              : 'bg-[#1E1E1E] hover:bg-[#282828] text-white border border-white/10'
-          }`}
-          aria-pressed={theme === key}
-        >
-          <span className="text-xl mr-2">{value.icon}</span>
-          {value.name}
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center gap-2">
+      {Object.entries(themes).map(([key, value]) => {
+        const Icon = value.icon === 'contrast' ? Contrast : Moon;
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTheme(key)}
+            className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+              theme === key
+                ? 'bg-[#1ED760]/15 border border-[#1ED760]/60 text-[#1ED760]'
+                : 'bg-[#242424] hover:bg-[#2c2c2c] text-white border border-white/10'
+            }`}
+            aria-pressed={theme === key}
+          >
+            <Icon className="w-4 h-4" aria-hidden="true" />
+            <span>{value.name}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

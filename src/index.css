@@ -466,11 +466,17 @@
   }
 
   .card {
-    @apply bg-surface text-on-surface rounded-md p-[16px];
+    @apply bg-surface text-on-surface rounded-md p-[16px] border border-white/[0.06] shadow-[0_2px_10px_rgba(0,0,0,0.22)];
   }
 
   .card-elevated {
-    @apply bg-surface-elevated text-on-surface rounded-md p-[16px];
+    @apply bg-surface-elevated text-on-surface rounded-md p-[16px] border border-white/[0.08] shadow-[0_6px_20px_rgba(0,0,0,0.32)];
+  }
+
+  /* Subtle right-edge fade for horizontal carousels so clipped cards feel intentional */
+  .shelf-fade {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
   }
 
   .sidebar-shell {

@@ -3,7 +3,7 @@ import { Play, Pause, Trash2, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import SongContextMenu from './SongContextMenu';
-import { LiquidHeartButton, TitleLikeMorph } from './MotionPrimitives';
+import { LiquidHeartButton } from './MotionPrimitives';
 import { PlusPlaylistButton } from './PlaylistSuggestPopover';
 
 export default function TrackRow({
@@ -94,16 +94,13 @@ export default function TrackRow({
           className="w-10 h-10 rounded-sm object-cover shrink-0 bg-[#121212]"
         />
         <div className="min-w-0">
-          <div className="flex items-center gap-1 min-w-0">
-            <p
-              className={`text-sm font-semibold truncate ${
-                isCurrent ? 'text-[#1ED760]' : 'text-white'
-              }`}
-            >
-              {song.title}
-            </p>
-            <TitleLikeMorph liked={isLiked} onLike={() => onToggleLike(song)} />
-          </div>
+          <p
+            className={`text-sm font-semibold truncate ${
+              isCurrent ? 'text-[#1ED760]' : 'text-white'
+            }`}
+          >
+            {song.title}
+          </p>
           {song.artistId ? (
             <button
               type="button"

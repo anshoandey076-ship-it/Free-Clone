@@ -1,30 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import { ChevronRight, ChevronLeft, Check, Music, Heart, Globe, Zap, Moon, Sun, Contrast } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ChevronRight,
+  ChevronLeft,
+  Check,
+  Music,
+  Moon,
+  Contrast,
+  Target,
+  Zap,
+  Waves,
+  Disc3,
+  Compass,
+  Headphones,
+  Film,
+  Radio,
+} from 'lucide-react';
 
 const LANGUAGES = [
-  { code: 'en', name: 'English', nativeName: 'English', flag: '🇺🇸' },
-  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳' },
-  { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', flag: '🇮🇳' },
-  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', flag: '🇮🇳' },
-  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', flag: '🇮🇳' },
-  { code: 'mr', name: 'Marathi', nativeName: 'मराठी', flag: '🇮🇳' },
-  { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', flag: '🇮🇳' },
-  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', flag: '🇮🇳' },
-  { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', flag: '🇮🇳' },
-  { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', flag: '🇮🇳' },
-  { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸' },
-  { code: 'fr', name: 'French', nativeName: 'Français', flag: '🇫🇷' },
+  { code: 'en', name: 'English', nativeName: 'English', badge: 'EN' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', badge: 'HI' },
+  { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', badge: 'TA' },
+  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', badge: 'TE' },
+  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', badge: 'BN' },
+  { code: 'mr', name: 'Marathi', nativeName: 'मराठी', badge: 'MR' },
+  { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', badge: 'GU' },
+  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', badge: 'KN' },
+  { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', badge: 'ML' },
+  { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', badge: 'PA' },
+  { code: 'es', name: 'Spanish', nativeName: 'Español', badge: 'ES' },
+  { code: 'fr', name: 'French', nativeName: 'Français', badge: 'FR' },
 ];
 
 const MOODS = [
-  { id: 'focus', name: 'Focus', icon: '🎯', color: '#3B82F6', desc: 'Deep work & study' },
-  { id: 'workout', name: 'Workout', icon: '💪', color: '#EF4444', desc: 'High energy beats' },
-  { id: 'chill', name: 'Chill', icon: '🌊', color: '#06B6D4', desc: 'Relax & unwind' },
-  { id: 'party', name: 'Party', icon: '🎉', color: '#F59E0B', desc: 'Dance & celebrate' },
-  { id: 'commute', name: 'Commute', icon: '🚌', color: '#8B5CF6', desc: 'Travel companions' },
-  { id: 'sleep', name: 'Sleep', icon: '🌙', color: '#6366F1', desc: 'Wind down gently' },
-  { id: 'devotional', name: 'Devotional', icon: '🕉️', color: '#F97316', desc: 'Spiritual & calm' },
-  { id: 'bollywood', name: 'Bollywood', icon: '🎬', color: '#EC4899', desc: 'Hindi hits & classics' },
+  { id: 'focus', name: 'Focus', Icon: Target, desc: 'Deep work & study' },
+  { id: 'workout', name: 'Workout', Icon: Zap, desc: 'High energy beats' },
+  { id: 'chill', name: 'Chill', Icon: Waves, desc: 'Relax & unwind' },
+  { id: 'party', name: 'Party', Icon: Disc3, desc: 'Upbeat rhythms' },
+  { id: 'commute', name: 'Commute', Icon: Compass, desc: 'Travel companions' },
+  { id: 'sleep', name: 'Sleep', Icon: Moon, desc: 'Wind down gently' },
+  { id: 'devotional', name: 'Acoustic', Icon: Headphones, desc: 'Calm & unplugged' },
+  { id: 'bollywood', name: 'Cinema', Icon: Film, desc: 'Soundtracks & hits' },
 ];
 
 export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
@@ -103,8 +118,8 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
           <div className="space-y-4">
             {step === 0 && (
               <div className="text-center py-8">
-                <div className="w-24 h-24 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-[#1ED760] to-[#14833b] flex items-center justify-center shadow-xl">
-                  <Music className="w-12 h-12 text-black" />
+                <div className="w-20 h-20 mx-auto mb-6 rounded-xl bg-[#242424] border border-[#1ED760]/40 flex items-center justify-center">
+                  <Radio className="w-10 h-10 text-[#1ED760]" />
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-2">VibeStream Audio</h3>
                 <p className="text-[#B3B3B3] mb-6">
@@ -143,7 +158,9 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
                         : 'bg-white/5 hover:bg-white/10 border border-white/5'
                     }`}
                   >
-                    <span className="text-2xl">{lang.flag}</span>
+                    <span className="w-9 h-9 rounded-md bg-[#242424] border border-white/10 flex items-center justify-center text-xs font-bold text-[#B3B3B3] shrink-0">
+                      {lang.badge}
+                    </span>
                     <div className="flex-1 text-left">
                       <p className="font-semibold text-white">{lang.name}</p>
                       <p className="text-xs text-[#B3B3B3]">{lang.nativeName}</p>
@@ -158,57 +175,62 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
 
             {step === 2 && (
               <div className="grid grid-cols-2 gap-3">
-                {MOODS.map((mood) => (
-                  <button
-                    key={mood.id}
-                    onClick={() => setSelectedMoods((prev) =>
-                      prev.includes(mood.id)
-                        ? prev.filter((m) => m !== mood.id)
-                        : [...prev, mood.id]
-                    )}
-                    className={`relative aspect-square rounded-xl overflow-hidden p-4 text-left transition-colors btn-lift btn-press btn-focus ${
-                      selectedMoods.includes(mood.id)
-                        ? 'ring-2 ring-white scale-[1.02]'
-                        : 'bg-white/5 hover:bg-white/10'
-                    }`}
-                    style={{ borderColor: mood.color }}
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-br opacity-10" style={{ backgroundColor: mood.color }} />
-                    <span className="text-3xl relative z-10 block mb-2">{mood.icon}</span>
-                    <p className="relative z-10 font-bold text-white">{mood.name}</p>
-                    <p className="relative z-10 text-xs text-[#B3B3B3]">{mood.desc}</p>
-                    {selectedMoods.includes(mood.id) && (
-                      <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#1ED760] flex items-center justify-center">
-                        <Check className="w-4 h-4 text-black" />
+                {MOODS.map((mood) => {
+                  const MoodIcon = mood.Icon;
+                  const active = selectedMoods.includes(mood.id);
+                  return (
+                    <button
+                      key={mood.id}
+                      type="button"
+                      onClick={() => setSelectedMoods((prev) =>
+                        prev.includes(mood.id)
+                          ? prev.filter((m) => m !== mood.id)
+                          : [...prev, mood.id]
+                      )}
+                      className={`relative rounded-md p-4 text-left transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                        active
+                          ? 'bg-[#242424] border border-[#1ED760]'
+                          : 'bg-[#242424]/70 hover:bg-[#242424] border border-white/[0.08]'
+                      }`}
+                    >
+                      <div className="w-9 h-9 rounded-md bg-[#1C1C1C] flex items-center justify-center mb-3">
+                        <MoodIcon className={`w-4 h-4 ${active ? 'text-[#1ED760]' : 'text-[#B3B3B3]'}`} />
                       </div>
-                    )}
-                  </button>
-                ))}
+                      <p className="font-bold text-white">{mood.name}</p>
+                      <p className="text-xs text-[#B3B3B3] mt-0.5">{mood.desc}</p>
+                      {active && (
+                        <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-[#1ED760] flex items-center justify-center">
+                          <Check className="w-3.5 h-3.5 text-black" />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
             {step === 3 && (
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 {[
-                  { id: 'dark', name: 'Dark', icon: Moon, desc: 'Easy on eyes' },
-                  { id: 'light', name: 'Light', icon: Sun, desc: 'Bright & clean' },
-                  { id: 'highContrast', name: 'High Contrast', icon: Contrast, desc: 'Maximum visibility' },
+                  { id: 'dark', name: 'Spotify Dark', icon: Moon, desc: 'Calm low-light canvas' },
+                  { id: 'highContrast', name: 'High Contrast', icon: Contrast, desc: 'Crisp borders & maximum legibility' },
                 ].map((t) => (
                   <button
                     key={t.id}
+                    type="button"
                     onClick={() => setTheme(t.id)}
-                    className={`relative p-4 rounded-xl text-center transition-colors btn-lift btn-press btn-focus ${
+                    className={`relative p-4 rounded-md text-center transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                       theme === t.id
-                        ? 'bg-[#1ED760]/20 border-2 border-[#1ED760]'
-                        : 'bg-white/5 hover:bg-white/10 border border-white/5'
+                        ? 'bg-[#242424] border border-[#1ED760]'
+                        : 'bg-[#242424]/70 hover:bg-[#242424] border border-white/[0.08]'
                     }`}
                   >
-                    <t.icon className="w-8 h-8 mx-auto mb-2 text-white" />
+                    <t.icon className={`w-7 h-7 mx-auto mb-2 ${theme === t.id ? 'text-[#1ED760]' : 'text-white'}`} />
                     <p className="font-semibold text-white">{t.name}</p>
                     <p className="text-xs text-[#B3B3B3] mt-1">{t.desc}</p>
                     {theme === t.id && (
-                      <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#1ED760] flex items-center justify-center">
-                        <Check className="w-4 h-4 text-black" />
+                      <div className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#1ED760] flex items-center justify-center">
+                        <Check className="w-3.5 h-3.5 text-black" />
                       </div>
                     )}
                   </button>
@@ -229,7 +251,7 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
                 <div className="space-y-2 text-left text-sm">
                   <p className="text-[#B3B3B3]"><span className="text-white font-medium">Language:</span> {LANGUAGES.find(l => l.code === selectedLanguage)?.name}</p>
                   <p className="text-[#B3B3B3]"><span className="text-white font-medium">Moods:</span> {selectedMoods.slice(0, 3).map(m => MOODS.find(md => md.id === m)?.name).join(', ')}{selectedMoods.length > 3 ? ` +${selectedMoods.length - 3} more` : ''}</p>
-                  <p className="text-[#B3B3B3]"><span className="text-white font-medium">Theme:</span> {['Dark', 'Light', 'High Contrast'][{dark: 0, light: 1, highContrast: 2}[theme]]}</p>
+                  <p className="text-[#B3B3B3]"><span className="text-white font-medium">Theme:</span> {theme === 'highContrast' ? 'High Contrast' : 'Spotify Dark'}</p>
                 </div>
               </div>
             )}

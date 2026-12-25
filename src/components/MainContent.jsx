@@ -87,7 +87,7 @@ function HorizontalShelf({ title, badge, onShowAll, children }) {
           </button>
         )}
       </div>
-      <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
+      <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 pr-8 no-scrollbar snap-x snap-mandatory shelf-fade">
         {children}
       </div>
     </section>
@@ -1461,12 +1461,16 @@ export default function MainContent({
                   onClick={() => onSelectGenreSearch(item.query)}
                   className="group relative overflow-hidden rounded-md p-4 h-32 text-left bg-[#1C1C1C] hover:bg-[#242424] border border-[#7C7C7C]/20 transition-colors cursor-pointer flex flex-col justify-between btn-lift btn-press btn-focus"
                 >
-                  <div className="relative z-10 space-y-1 max-w-[70%]">
-                    <span className="font-spotify-title text-headline-md text-white block">
+                  <div className="relative z-10 space-y-1 max-w-[72%]">
+                    <span className="font-spotify-title text-headline-md text-white block drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                       {item.label}
                     </span>
                     <span className="chip text-[#B3B3B3]">{item.tag}</span>
                   </div>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-3/4 bg-gradient-to-r from-[#1C1C1C] via-[#1C1C1C]/85 to-transparent z-[5]"
+                  />
                   {previewSong?.cover ? (
                     <img
                       src={previewSong.cover}
@@ -1587,9 +1591,11 @@ export default function MainContent({
             </div>
 
             <div className="min-w-0 flex-1 space-y-2">
-              <span className="chip text-[#1ED760] font-semibold">
-                Trending #1
-              </span>
+              <div className="flex items-center">
+                <span className="chip text-[#1ED760] font-semibold">
+                  Trending #1
+                </span>
+              </div>
               <h2 className="text-headline-display font-spotify-title text-white truncate">
                 {featuredSong.title}
               </h2>
@@ -1899,7 +1905,7 @@ export default function MainContent({
             {homeLoading && popularPodcasts.length === 0 ? (
               <SongSkeletonGrid count={5} />
             ) : (
-              <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
+              <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 pr-8 no-scrollbar snap-x snap-mandatory shelf-fade">
                 {popularPodcasts.map((show) => (
                   <div
                     key={show.id}

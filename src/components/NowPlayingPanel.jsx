@@ -8,7 +8,7 @@ import {
   ListMusic,
   Disc3,
   Clock,
-  Sparkles,
+  Info,
   Mic2,
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
@@ -139,7 +139,7 @@ export default function NowPlayingPanel({
                     className="w-12 h-12 rounded-full object-cover bg-[#282828] shrink-0"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1ED760]/30 to-[#282828] flex items-center justify-center font-bold text-white shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-[#242424] border border-white/10 flex items-center justify-center font-bold text-white shrink-0">
                     {(currentSong.artist || '?').charAt(0).toUpperCase()}
                   </div>
                 )}
@@ -172,10 +172,10 @@ export default function NowPlayingPanel({
             </div>
 
             {/* Credits Card */}
-            <div className="rounded-xl bg-[#1E1E1E] border border-white/[0.06] p-3.5 space-y-2.5">
+            <div className="rounded-lg bg-[#242424]/70 border border-white/[0.06] p-4 space-y-3">
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#1ED760]" />
-                <p className="text-xs font-bold text-white">Credits & Info</p>
+                <Info className="w-3.5 h-3.5 text-[#1ED760]" />
+                <p className="text-xs font-bold text-white">Credits &amp; Info</p>
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-[#A7A7A7]">Primary Artist</span>

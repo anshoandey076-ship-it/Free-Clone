@@ -1,7 +1,26 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { X, Heart, ListMusic, Share2, Repeat, Repeat1, Shuffle, Mic, Volume2, VolumeX, ChevronDown, ChevronUp, Moon, Trash2, Play } from 'lucide-react';
+import {
+  X,
+  ListMusic,
+  Share2,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  Mic,
+  ChevronDown,
+  ChevronUp,
+  Moon,
+  Trash2,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Loader2,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
+import { fetchTrackLyrics } from '../lib/lyrics';
 import { LiquidHeartButton } from './MotionPrimitives';
 
 function formatSleepTime(seconds) {
@@ -48,7 +67,29 @@ export default function NowPlayingFullscreen({
   const upNextRef = useRef(null);
   const sleepRef = useRef(null);
   const [showLyrics, setShowLyrics] = useState(false);
-  const [theme, setTheme] = useState('dark');
+  const [lyricsState, setLyricsState] = useState({ loading: false, synced: [], plain: '', error: '' });
+
+  useEffect(() => {
+    if (!isOpen || !showLyrics || !currentSong) return;
+    const controller = new AbortController();
+    setLyricsState({ loading: true, synced: [], plain: '', error: '' });
+    fetchTrackLyrics(currentSong, { signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setLyricsState({
+          loading: false,
+          synced: res.syncedLines || [],
+          plain: res.plainLyrics || '',
+          error: res.syncedLines?.length || res.plainLyrics ? '' : 'No lyrics found for this track.',
+        });
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && err?.name !== 'AbortError') {
+          setLyricsState({ loading: false, synced: [], plain: '', error: 'Could not reach lyrics service.' });
+        }
+      });
+    return () => controller.abort();
+  }, [isOpen, showLyrics, currentSong?.id]);
 
   const effectiveDuration = duration || currentSong?.duration || 0;
   const safeMax = effectiveDuration > 0 ? effectiveDuration : 1;
@@ -229,31 +270,31 @@ export default function NowPlayingFullscreen({
             </button>
             <button
               onClick={onPrev}
-              className="p-3 text-[#B3B3B3] hover:text-white transition-colors btn-lift btn-press btn-focus"
+              className="p-3 text-[#B3B3B3] hover:text-white transition-colors cursor-pointer btn-lift btn-press btn-focus"
               aria-label="Previous"
             >
-              <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6V6zm3.5 6 8.5 6V6l-8.5 6z"/></svg>
+              <SkipBack className="w-7 h-7 fill-current" />
             </button>
             <button
               onClick={onTogglePlay}
               disabled={isLoadingAudio}
-              className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-2xl hover:scale-105 transition-transform disabled:opacity-50 btn-lift btn-press btn-focus"
+              className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-xl hover:scale-105 transition-transform disabled:opacity-50 cursor-pointer btn-lift btn-press btn-focus"
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isLoadingAudio ? (
-                <svg className="w-7 h-7 animate-spin" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" fill="currentColor"/></svg>
+                <Loader2 className="w-7 h-7 animate-spin" />
               ) : isPlaying ? (
-                <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                <Pause className="w-7 h-7 fill-current" />
               ) : (
-                <svg className="w-7 h-7 ml-1" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <Play className="w-7 h-7 fill-current ml-0.5" />
               )}
             </button>
             <button
               onClick={onNext}
-              className="p-3 text-[#B3B3B3] hover:text-white transition-colors btn-lift btn-press btn-focus"
+              className="p-3 text-[#B3B3B3] hover:text-white transition-colors cursor-pointer btn-lift btn-press btn-focus"
               aria-label="Next"
             >
-              <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zm10-12v12h2V6h-2z"/></svg>
+              <SkipForward className="w-7 h-7 fill-current" />
             </button>
             <button
               onClick={onCycleRepeat}
@@ -280,10 +321,10 @@ export default function NowPlayingFullscreen({
             />
             <button
               onClick={onOpenEqualizer}
-              className="p-2 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors btn-lift btn-press btn-focus"
+              className="p-2 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
               aria-label="Equalizer"
             >
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 13a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4z"/><path d="M12 6v12"/><path d="M16 6v8"/></svg>
+              <SlidersHorizontal className="w-6 h-6" />
             </button>
             <button
               onClick={onShare}
@@ -317,13 +358,39 @@ export default function NowPlayingFullscreen({
           </button>
 
           {showLyrics && (
-            <div className="mt-4 p-4 rounded-xl bg-white/5 border border-white/10 max-h-60 overflow-y-auto">
-              <p className="text-center text-[#B3B3B3]">
-                Lyrics not available for this track.
-              </p>
-              <p className="text-center text-xs text-[#B3B3B3] mt-2">
-                Synced lyrics will appear here when available.
-              </p>
+            <div className="mt-4 p-4 rounded-lg bg-white/5 border border-white/10 max-h-60 overflow-y-auto space-y-2">
+              {lyricsState.loading ? (
+                <div className="flex items-center justify-center gap-2 py-4 text-xs text-[#B3B3B3]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1ED760]" />
+                  <span>Loading lyrics...</span>
+                </div>
+              ) : lyricsState.synced.length > 0 ? (
+                lyricsState.synced.map((line, i) => {
+                  const active =
+                    currentTime + 0.25 >= line.time &&
+                    (i === lyricsState.synced.length - 1 || currentTime + 0.25 < lyricsState.synced[i + 1].time);
+                  return (
+                    <button
+                      key={`${line.time}-${i}`}
+                      type="button"
+                      onClick={() => onSeek(line.time)}
+                      className={`block w-full text-left text-sm leading-snug transition-colors cursor-pointer ${
+                        active ? 'text-[#1ED760] font-bold' : 'text-white/70 hover:text-white'
+                      }`}
+                    >
+                      {line.text}
+                    </button>
+                  );
+                })
+              ) : lyricsState.plain ? (
+                <pre className="whitespace-pre-wrap font-sans text-sm text-white/85 leading-relaxed">
+                  {lyricsState.plain}
+                </pre>
+              ) : (
+                <p className="text-center text-xs text-[#B3B3B3] py-2">
+                  {lyricsState.error || 'No lyrics available for this track.'}
+                </p>
+              )}
             </div>
           )}
         </div>
