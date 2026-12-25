@@ -64,9 +64,9 @@
    - Verified `npm test` (64/64), `npm run build`, and live rendering at `375px`, `768px`, and `1440px` with 0 console errors.
 
 ### Phase 2B — Performance Improvements (Small Steps)
-2. **P1 — Route & modal code-splitting (Lazy loading)**
-   - Lazy-load `AuthModal`, `EqualizerPanel`, `LyricsPanel`, `ShareSheet`, `OnboardingModal`, `AccountView`, `InfoPages`, `PodcastShowView`, and `NowPlayingPanel` via [lazyViews.jsx](file:///c:/Users/dell/OneDrive/Documents/Free-Spotify-Clone/src/components/lazyViews.jsx).
-   - Defer loading Supabase auth/sync helper until session check/user interaction if possible, shrinking the initial `488 kB` main bundle.
+2. **[DONE] P1 — Route & modal code-splitting (Lazy loading)**
+   - Lazy-loaded `AuthModal`, `EqualizerPanel`, `LyricsPanel`, `ShareSheet`, `OnboardingModal`, `AccountView`, `InfoPages`, `PodcastShowView`, `NowPlayingPanel`, `DynamicIsland`, and `NotFound` via [lazyViews.jsx](file:///c:/Users/dell/OneDrive/Documents/Free-Spotify-Clone/src/components/lazyViews.jsx) and mounted modals conditionally (keeping `EqualizerPanel` mounted once opened to preserve its Web Audio graph).
+   - Reduced main bundle from `488.15 kB` (`136.06 kB` gzip) to `392.26 kB` (`110.64 kB` gzip); `npm test` 64/64 passing.
 3. **P2 — Optimistic mutations & Supabase query cleanup**
    - Refactor `handleCreatePlaylist`, `handleDeletePlaylist`, `handleRemoveFromPlaylist` (undo error handling), and double-rollbacks in [App.jsx](file:///c:/Users/dell/OneDrive/Documents/Free-Spotify-Clone/src/App.jsx) to use `runOptimisticMutation` with functional state rollbacks (no stale closures).
    - Project explicit columns in [cloudSync.js](file:///c:/Users/dell/OneDrive/Documents/Free-Spotify-Clone/src/lib/cloudSync.js) instead of `select('*')` and bound initial sync queries cleanly. *(Ask before adding any new SQL migration/index.)*

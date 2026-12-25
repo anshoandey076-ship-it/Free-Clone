@@ -30,16 +30,20 @@ import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import MainContent from './components/MainContent';
 import PlayerBar from './components/PlayerBar';
-import AuthModal from './components/AuthModal';
-import EqualizerPanel from './components/EqualizerPanel';
-import NowPlayingPanel from './components/NowPlayingPanel';
-import LyricsPanel from './components/LyricsPanel';
-import ShareSheet from './components/ShareSheet';
-import OnboardingModal from './components/OnboardingModal';
 import Footer from './components/Footer';
-import DynamicIsland from './components/DynamicIsland';
-import NotFound from './components/NotFound';
-import { NowPlayingFullscreen, PlaylistModal, LazySuspense } from './components/lazyViews';
+import {
+  NowPlayingFullscreen,
+  PlaylistModal,
+  AuthModal,
+  EqualizerPanel,
+  LyricsPanel,
+  ShareSheet,
+  OnboardingModal,
+  NowPlayingPanel,
+  DynamicIsland,
+  NotFound,
+  LazySuspense,
+} from './components/lazyViews';
 
 // Memoize the shell so playback ticks (currentTime/duration) and unrelated
 // state changes don't force full re-renders of the sidebar / top bar / main
@@ -49,7 +53,6 @@ const MemoSidebar = React.memo(Sidebar);
 const MemoTopBar = React.memo(TopBar);
 const MemoMainContent = React.memo(MainContent);
 const MemoFooter = React.memo(Footer);
-const MemoNowPlayingPanel = React.memo(NowPlayingPanel);
 const MemoPlayerBar = React.memo(PlayerBar);
 
 const STORAGE_KEYS = {
@@ -229,6 +232,8 @@ const [syncError, setSyncError] = useState(null);
 
   // New feature states
   const [equalizerOpen, setEqualizerOpen] = useState(false);
+  // Keep EqualizerPanel mounted once opened so its Web Audio MediaElementSource stays intact
+  const [equalizerMounted, setEqualizerMounted] = useState(false);
   const [playerMode, setPlayerMode] = useState('hidden'); // 'hidden' | 'fullscreen' | 'island'
   const playerModeRef = useRef('hidden');
   const [isMorphing, setIsMorphing] = useState(false);
@@ -1387,7 +1392,10 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     []
   );
   const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
-  const openEqualizer = useCallback(() => setEqualizerOpen(true), []);
+  const openEqualizer = useCallback(() => {
+    setEqualizerMounted(true);
+    setEqualizerOpen(true);
+  }, []);
   const openQueue = useCallback(() => setPlayerMode('fullscreen'), []);
   const openNowPlaying = useCallback(() => setPlayerMode('fullscreen'), []);
   const openLyrics = useCallback(() => setLyricsOpen(true), []);
@@ -2257,7 +2265,9 @@ return (
               }`}
             >
               {activeView.type === 'notfound' ? (
-                <NotFound onNavigate={handleNavigate} />
+                <LazySuspense fallback={<LazyChunkSpinner />}>
+                  <NotFound onNavigate={handleNavigate} />
+                </LazySuspense>
               ) : (
                 <MemoMainContent
                   trendingSongs={trendingSongs}
@@ -2325,25 +2335,29 @@ return (
         </main>
 
         {/* Right Now Playing Sidebar Panel (Desktop) */}
-        <MemoNowPlayingPanel
-          isOpen={nowPlayingPanelOpen}
-          onClose={closeNowPlayingPanel}
-          currentSong={currentSong}
-          nextSong={queue.length > 1 ? queue[(currentIndex + 1) % queue.length] : null}
-          isPlaying={isPlaying}
-          isLiked={currentSong ? likedSet.has(currentSong.id) : false}
-          artistInfo={
-            currentSong
-              ? popularArtists.find((a) => a.id === currentSong.artistId) || null
-              : null
-          }
-          onTogglePlay={handleTogglePlay}
-          onToggleLike={handleToggleLike}
-          onSelectArtist={handleSelectArtist}
-          onPlaySong={handlePlaySongFromPanel}
-          onOpenQueue={openQueue}
-          onOpenLyrics={openLyrics}
-        />
+        {nowPlayingPanelOpen && (
+          <React.Suspense fallback={null}>
+            <NowPlayingPanel
+              isOpen={nowPlayingPanelOpen}
+              onClose={closeNowPlayingPanel}
+              currentSong={currentSong}
+              nextSong={queue.length > 1 ? queue[(currentIndex + 1) % queue.length] : null}
+              isPlaying={isPlaying}
+              isLiked={currentSong ? likedSet.has(currentSong.id) : false}
+              artistInfo={
+                currentSong
+                  ? popularArtists.find((a) => a.id === currentSong.artistId) || null
+                  : null
+              }
+              onTogglePlay={handleTogglePlay}
+              onToggleLike={handleToggleLike}
+              onSelectArtist={handleSelectArtist}
+              onPlaySong={handlePlaySongFromPanel}
+              onOpenQueue={openQueue}
+              onOpenLyrics={openLyrics}
+            />
+          </React.Suspense>
+        )}
       </div>
 
       {/* Subtle Action Toast (Add to Queue / Play Next / 5s Undo) */}
@@ -2459,102 +2473,128 @@ return (
         sleepTimerRemaining={sleepTimerRemaining}
       />
 
-      {/* Modals & Panels */}
-      <LazySuspense fallback={<LazyChunkSpinner />}>
-        <PlaylistModal
-          isOpen={playlistModalOpen}
-          onClose={() => setPlaylistModalOpen(false)}
-          onCreate={handleCreatePlaylist}
-        />
-      </LazySuspense>
-
-<AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onAuthenticated={handleAuthenticated}
-      />
-
-      <LyricsPanel
-        isOpen={lyricsOpen}
-        onClose={() => setLyricsOpen(false)}
-        currentSong={currentSong}
-        currentTime={currentTime}
-        onSeek={handleSeek}
-      />
-
-      <EqualizerPanel
-        isOpen={equalizerOpen}
-        onClose={() => setEqualizerOpen(false)}
-        audioRef={audioRef}
-      />
-
-      {playerMode === 'island' && currentSong && (
-        <DynamicIsland
-          currentSong={currentSong}
-          isPlaying={isPlaying}
-          onTogglePlay={handleTogglePlay}
-          onExpand={() => setPlayerMode('fullscreen')}
-          onClose={() => setPlayerMode('hidden')}
-        />
+      {/* Modals & Panels (mounted on demand so lazy chunks only load when opened) */}
+      {playlistModalOpen && (
+        <LazySuspense fallback={<LazyChunkSpinner />}>
+          <PlaylistModal
+            isOpen={playlistModalOpen}
+            onClose={() => setPlaylistModalOpen(false)}
+            onCreate={handleCreatePlaylist}
+          />
+        </LazySuspense>
       )}
 
-      <LazySuspense fallback={<LazyChunkSpinner />}>
-        <NowPlayingFullscreen
-          isOpen={playerMode === 'fullscreen'}
-          onClose={() => setPlayerMode('hidden')}
-          onCollapse={triggerIslandMorph}
-          currentSong={currentSong}
-          isPlaying={isPlaying}
-          isLoadingAudio={isLoadingAudio}
-          currentTime={currentTime}
-          duration={duration}
-          volume={volume}
-          isMuted={isMuted}
-          isShuffle={isShuffle}
-          repeatMode={repeatMode}
-          isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
-          onTogglePlay={handleTogglePlay}
-          onPrev={handlePrev}
-          onNext={handleNext}
-          onSeek={handleSeek}
-          onVolumeChange={handleVolumeChange}
-          onToggleMute={() => setIsMuted((m) => !m)}
-          onToggleShuffle={() => setIsShuffle((s) => !s)}
-          onCycleRepeat={handleCycleRepeat}
-          onToggleLike={handleToggleLike}
-          upNext={queue.slice(currentIndex + 1)}
-          onPlayUpNext={handlePlayUpNext}
-          onRemoveUpNext={(song) => handleQueueRemove(song.id)}
-          sleepTimerActive={!!sleepTimer}
-          sleepTimerRemaining={sleepTimerRemaining}
-          onStartSleepTimer={startSleepTimer}
-          onCancelSleepTimer={cancelSleepTimer}
-          onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-          onOpenEqualizer={() => { setPlayerMode('island'); setEqualizerOpen(true); }}
-          onShare={() => { setPlayerMode('island'); openShareSheet('track', currentSong); }}
-        />
-      </LazySuspense>
+      {authModalOpen && (
+        <LazySuspense fallback={<LazyChunkSpinner />}>
+          <AuthModal
+            isOpen={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
+            onAuthenticated={handleAuthenticated}
+          />
+        </LazySuspense>
+      )}
 
-      <ShareSheet
-        isOpen={shareSheetOpen}
-        onClose={() => setShareSheetOpen(false)}
-        track={shareTarget.type === 'track' ? shareTarget.data : null}
-        playlist={shareTarget.type === 'playlist' ? shareTarget.data : null}
-        artist={shareTarget.type === 'artist' ? shareTarget.data : null}
-        type={shareTarget.type}
-        onToggleLike={handleToggleLike}
-        isLiked={shareTarget.type === 'track' && shareTarget.data?.id ? likedIds.includes(shareTarget.data.id) : false}
-        playlists={playlists}
-        onAddToPlaylist={(playlistId, song) => handleAddToPlaylist(playlistId, song)}
-        onOpenArtist={(id) => { setShareSheetOpen(false); handleNavigate({ type: 'artist', id }); }}
-        onNotify={showToast}
-      />
+      {lyricsOpen && (
+        <LazySuspense fallback={<LazyChunkSpinner />}>
+          <LyricsPanel
+            isOpen={lyricsOpen}
+            onClose={() => setLyricsOpen(false)}
+            currentSong={currentSong}
+            currentTime={currentTime}
+            onSeek={handleSeek}
+          />
+        </LazySuspense>
+      )}
 
-      <OnboardingModal
-        isOpen={onboardingOpen}
-        onComplete={handleOnboardingComplete}
-        onSkip={() => setOnboardingOpen(false)}
-      />
+      {equalizerMounted && (
+        <LazySuspense fallback={<LazyChunkSpinner />}>
+          <EqualizerPanel
+            isOpen={equalizerOpen}
+            onClose={() => setEqualizerOpen(false)}
+            audioRef={audioRef}
+          />
+        </LazySuspense>
+      )}
+
+      {playerMode === 'island' && currentSong && (
+        <LazySuspense fallback={null}>
+          <DynamicIsland
+            currentSong={currentSong}
+            isPlaying={isPlaying}
+            onTogglePlay={handleTogglePlay}
+            onExpand={() => setPlayerMode('fullscreen')}
+            onClose={() => setPlayerMode('hidden')}
+          />
+        </LazySuspense>
+      )}
+
+      {playerMode === 'fullscreen' && currentSong && (
+        <LazySuspense fallback={<LazyChunkSpinner />}>
+          <NowPlayingFullscreen
+            isOpen={playerMode === 'fullscreen'}
+            onClose={() => setPlayerMode('hidden')}
+            onCollapse={triggerIslandMorph}
+            currentSong={currentSong}
+            isPlaying={isPlaying}
+            isLoadingAudio={isLoadingAudio}
+            currentTime={currentTime}
+            duration={duration}
+            volume={volume}
+            isMuted={isMuted}
+            isShuffle={isShuffle}
+            repeatMode={repeatMode}
+            isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
+            onTogglePlay={handleTogglePlay}
+            onPrev={handlePrev}
+            onNext={handleNext}
+            onSeek={handleSeek}
+            onVolumeChange={handleVolumeChange}
+            onToggleMute={() => setIsMuted((m) => !m)}
+            onToggleShuffle={() => setIsShuffle((s) => !s)}
+            onCycleRepeat={handleCycleRepeat}
+            onToggleLike={handleToggleLike}
+            upNext={queue.slice(currentIndex + 1)}
+            onPlayUpNext={handlePlayUpNext}
+            onRemoveUpNext={(song) => handleQueueRemove(song.id)}
+            sleepTimerActive={!!sleepTimer}
+            sleepTimerRemaining={sleepTimerRemaining}
+            onStartSleepTimer={startSleepTimer}
+            onCancelSleepTimer={cancelSleepTimer}
+            onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
+            onOpenEqualizer={() => { setPlayerMode('island'); openEqualizer(); }}
+            onShare={() => { setPlayerMode('island'); openShareSheet('track', currentSong); }}
+          />
+        </LazySuspense>
+      )}
+
+      {shareSheetOpen && (
+        <LazySuspense fallback={<LazyChunkSpinner />}>
+          <ShareSheet
+            isOpen={shareSheetOpen}
+            onClose={() => setShareSheetOpen(false)}
+            track={shareTarget.type === 'track' ? shareTarget.data : null}
+            playlist={shareTarget.type === 'playlist' ? shareTarget.data : null}
+            artist={shareTarget.type === 'artist' ? shareTarget.data : null}
+            type={shareTarget.type}
+            onToggleLike={handleToggleLike}
+            isLiked={shareTarget.type === 'track' && shareTarget.data?.id ? likedIds.includes(shareTarget.data.id) : false}
+            playlists={playlists}
+            onAddToPlaylist={(playlistId, song) => handleAddToPlaylist(playlistId, song)}
+            onOpenArtist={(id) => { setShareSheetOpen(false); handleNavigate({ type: 'artist', id }); }}
+            onNotify={showToast}
+          />
+        </LazySuspense>
+      )}
+
+      {onboardingOpen && (
+        <LazySuspense fallback={<LazyChunkSpinner />}>
+          <OnboardingModal
+            isOpen={onboardingOpen}
+            onComplete={handleOnboardingComplete}
+            onSkip={() => setOnboardingOpen(false)}
+          />
+        </LazySuspense>
+      )}
     </div>
   );
 }

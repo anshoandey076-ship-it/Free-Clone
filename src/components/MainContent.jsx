@@ -33,9 +33,13 @@ import { CountUpNumber, SpotlightCard, ScrollRevealSection } from './MotionPrimi
 import { GlidePillNav } from './GlideTabs';
 import ShowCard from './ShowCard';
 import TrackRow from './TrackRow';
-import PodcastShowView from './PodcastShowView';
-import AccountView from './AccountView';
-import { SupportView, LegalView } from './InfoPages';
+import {
+  PodcastShowView,
+  AccountView,
+  SupportView,
+  LegalView,
+  LazySuspense,
+} from './lazyViews';
 import { SECTION_TITLES } from '../lib/routes';
 import { formatTime } from '../data/musicData';
 
@@ -246,59 +250,67 @@ export default function MainContent({
   // ACCOUNT & SETTINGS VIEW
   if (activeView.type === 'account') {
     return (
-      <AccountView
-        user={user}
-        syncStatus={syncStatus}
-        audioQuality={audioQuality}
-        onAudioQualityChange={onAudioQualityChange}
-        playbackRate={playbackRate}
-        onPlaybackRateChange={onPlaybackRateChange}
-        onOpenAuth={onOpenAuth}
-        onSignOut={onSignOut}
-        onOpenEqualizer={onOpenEqualizer}
-        onResetLocalCache={onResetLocalCache}
-        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
-      />
+      <LazySuspense fallback={<SongSkeletonGrid count={4} />}>
+        <AccountView
+          user={user}
+          syncStatus={syncStatus}
+          audioQuality={audioQuality}
+          onAudioQualityChange={onAudioQualityChange}
+          playbackRate={playbackRate}
+          onPlaybackRateChange={onPlaybackRateChange}
+          onOpenAuth={onOpenAuth}
+          onSignOut={onSignOut}
+          onOpenEqualizer={onOpenEqualizer}
+          onResetLocalCache={onResetLocalCache}
+          onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+        />
+      </LazySuspense>
     );
   }
 
   // SUPPORT & HELP VIEW
   if (activeView.type === 'support') {
     return (
-      <SupportView
-        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
-      />
+      <LazySuspense fallback={<SongSkeletonGrid count={4} />}>
+        <SupportView
+          onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+        />
+      </LazySuspense>
     );
   }
 
   // LEGAL VIEW (PRIVACY / TERMS)
   if (activeView.type === 'legal') {
     return (
-      <LegalView
-        page={activeView.page}
-        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
-        onSwitchPage={(page) => onNavigate({ type: 'legal', page })}
-      />
+      <LazySuspense fallback={<SongSkeletonGrid count={4} />}>
+        <LegalView
+          page={activeView.page}
+          onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+          onSwitchPage={(page) => onNavigate({ type: 'legal', page })}
+        />
+      </LazySuspense>
     );
   }
 
   // PODCAST SHOW DETAIL VIEW
   if (activeView.type === 'show') {
     return (
-      <PodcastShowView
-        showDetail={podcastDetail}
-        loading={podcastLoading}
-        error={podcastError}
-        currentSong={currentSong}
-        isPlaying={isPlaying}
-        isLoadingAudio={isLoadingAudio}
-        savedEpisodeIds={savedEpisodeIds}
-        episodeProgress={episodeProgress}
-        onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
-        onRetry={onRetryPodcast}
-        onPlayEpisode={(ep, list) => onPlayToggle(ep, list)}
-        onToggleSaveEpisode={onToggleSaveEpisode}
-      />
+      <LazySuspense fallback={<SongSkeletonGrid count={5} />}>
+        <PodcastShowView
+          showDetail={podcastDetail}
+          loading={podcastLoading}
+          error={podcastError}
+          currentSong={currentSong}
+          isPlaying={isPlaying}
+          isLoadingAudio={isLoadingAudio}
+          savedEpisodeIds={savedEpisodeIds}
+          episodeProgress={episodeProgress}
+          onBack={onGoBack || (() => onNavigate({ type: 'home' }))}
+          onRetry={onRetryPodcast}
+          onPlayEpisode={(ep, list) => onPlayToggle(ep, list)}
+          onToggleSaveEpisode={onToggleSaveEpisode}
+        />
+      </LazySuspense>
     );
   }
 
