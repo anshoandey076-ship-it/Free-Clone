@@ -31,7 +31,6 @@ import TopBar from './components/TopBar';
 import MainContent from './components/MainContent';
 import PlayerBar from './components/PlayerBar';
 import AuthModal from './components/AuthModal';
-import QueuePanel from './components/QueuePanel';
 import EqualizerPanel from './components/EqualizerPanel';
 import NowPlayingPanel from './components/NowPlayingPanel';
 import LyricsPanel from './components/LyricsPanel';
@@ -78,6 +77,20 @@ function readHomeCache() {
     popularArtists: Array.isArray(cached.popularArtists) ? cached.popularArtists : [],
     popularPodcasts: Array.isArray(cached.popularPodcasts) ? cached.popularPodcasts : [],
   };
+}
+
+// Lightweight in-flight fallback while a lazy chunk (NowPlayingFullscreen,
+// PlaylistModal) loads. Fixed-size so it never causes a layout shift.
+function LazyChunkSpinner() {
+  return (
+    <div
+      className="min-h-[60px] flex items-center justify-center text-[#1ED760]"
+      role="status"
+      aria-label="Loading"
+    >
+      <RefreshCw className="w-5 h-5 animate-spin" />
+    </div>
+  );
 }
 
 function AppContent() {
@@ -204,7 +217,6 @@ const [syncError, setSyncError] = useState(null);
   const [repeatMode, setRepeatMode] = useState('all');
 
   // New feature states
-  const [queuePanelOpen, setQueuePanelOpen] = useState(false);
   const [equalizerOpen, setEqualizerOpen] = useState(false);
   const [playerMode, setPlayerMode] = useState('hidden'); // 'hidden' | 'fullscreen' | 'island'
   const playerModeRef = useRef('hidden');
@@ -1245,26 +1257,6 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
   }, [duration]);
 
   // Queue management
-  const handleQueueReorder = (fromIndex, toIndex) => {
-    if (fromIndex === 'clear' && toIndex === 'clear') {
-      const nowPlaying = queue[currentIndex];
-      setQueue(nowPlaying ? [nowPlaying] : []);
-      setCurrentIndex(0);
-      return;
-    }
-    const newQueue = [...queue];
-    const [removed] = newQueue.splice(fromIndex, 1);
-    newQueue.splice(toIndex, 0, removed);
-    setQueue(newQueue);
-    if (currentIndex === fromIndex) {
-      setCurrentIndex(toIndex);
-    } else if (fromIndex < currentIndex && toIndex >= currentIndex) {
-      setCurrentIndex(currentIndex - 1);
-    } else if (fromIndex > currentIndex && toIndex <= currentIndex) {
-      setCurrentIndex(currentIndex + 1);
-    }
-  };
-
   const handleQueueRemove = (songId) => {
     const index = queue.findIndex((s) => s.id === songId);
     if (index === -1) return;
@@ -1294,12 +1286,11 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     showToast(`Playing "${song.title}" next`);
   }, [cacheTracks, currentIndex, showToast]);
 
-  const handleAddToUpNext = (song) => {
-    handlePlayNext(song);
-  };
-
-  const handlePlayFromIndex = (index) => {
-    if (index >= 0 && index < queue.length) {
+  // Play a specific Up Next song from the fullscreen page
+  const handlePlayUpNext = (song) => {
+    if (!song?.id) return;
+    const index = queue.findIndex((s) => s.id === song.id);
+    if (index >= 0) {
       setCurrentIndex(index);
       loadAndPlayTrack(queue[index]);
     }
@@ -2069,7 +2060,7 @@ return (
               syncError={syncError}
               onOpenAuth={() => setAuthModalOpen(true)}
               onSignOut={handleSignOut}
-              onOpenQueue={() => setQueuePanelOpen(true)}
+              onOpenQueue={() => setPlayerMode('fullscreen')}
               onOpenEqualizer={() => setEqualizerOpen(true)}
                onOpenNowPlaying={() => setPlayerMode('fullscreen')}
               onOpenShare={() => openShareSheet('track', currentSong)}
@@ -2214,9 +2205,8 @@ return (
           onToggleLike={handleToggleLike}
           onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
           onPlaySong={(s) => handlePlaySong(s)}
-          onOpenQueue={() => setQueuePanelOpen(true)}
+          onOpenQueue={() => setPlayerMode('fullscreen')}
           onOpenLyrics={() => {
-            setQueuePanelOpen(false);
             setLyricsOpen(true);
           }}
         />
@@ -2321,51 +2311,35 @@ return (
         onCycleRepeat={handleCycleRepeat}
         onToggleLike={handleToggleLike}
         onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-        onOpenQueue={() => setQueuePanelOpen((v) => !v)}
+        onOpenQueue={() => setPlayerMode('fullscreen')}
         onOpenEqualizer={() => setEqualizerOpen(true)}
          onOpenNowPlaying={() => setPlayerMode('fullscreen')}
         onToggleNowPlayingPanel={() => setNowPlayingPanelOpen((v) => !v)}
         nowPlayingPanelOpen={nowPlayingPanelOpen}
         onToggleLyrics={() => {
-          setQueuePanelOpen(false);
           setLyricsOpen((v) => !v);
         }}
         lyricsOpen={lyricsOpen}
         onOpenShare={() => openShareSheet('track', currentSong)}
-        onOpenSleepTimer={() => setQueuePanelOpen(true)}
+        onOpenSleepTimer={() => setPlayerMode('fullscreen')}
         queueLength={queue.length}
         sleepTimerActive={!!sleepTimer}
         sleepTimerRemaining={sleepTimerRemaining}
       />
 
       {/* Modals & Panels */}
-      <PlaylistModal
-        isOpen={playlistModalOpen}
-        onClose={() => setPlaylistModalOpen(false)}
-        onCreate={handleCreatePlaylist}
-      />
+      <LazySuspense fallback={<LazyChunkSpinner />}>
+        <PlaylistModal
+          isOpen={playlistModalOpen}
+          onClose={() => setPlaylistModalOpen(false)}
+          onCreate={handleCreatePlaylist}
+        />
+      </LazySuspense>
 
 <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
-      />
-
-      <QueuePanel
-        isOpen={queuePanelOpen}
-        onClose={() => setQueuePanelOpen(false)}
-        queue={queue}
-        currentIndex={currentIndex}
-        isPlaying={isPlaying}
-        currentSong={currentSong}
-        onReorder={handleQueueReorder}
-        onRemove={handleQueueRemove}
-        onPlayFromIndex={handlePlayFromIndex}
-        onAddToUpNext={handleAddToUpNext}
-        sleepTimer={sleepTimer}
-        sleepTimerRemaining={sleepTimerRemaining}
-        onStartSleepTimer={startSleepTimer}
-        onCancelSleepTimer={cancelSleepTimer}
       />
 
       <LyricsPanel
@@ -2392,36 +2366,42 @@ return (
         />
       )}
 
-      <NowPlayingFullscreen
-        isOpen={playerMode === 'fullscreen'}
-        onClose={() => setPlayerMode('hidden')}
-        onCollapse={triggerIslandMorph}
-        onExpand={() => setPlayerMode('fullscreen')}
-        currentSong={currentSong}
-        isPlaying={isPlaying}
-        isLoadingAudio={isLoadingAudio}
-        currentTime={currentTime}
-        duration={duration}
-        volume={volume}
-        isMuted={isMuted}
-        isShuffle={isShuffle}
-        repeatMode={repeatMode}
-        isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
-        onTogglePlay={handleTogglePlay}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        onSeek={handleSeek}
-        onVolumeChange={handleVolumeChange}
-        onToggleMute={() => setIsMuted((m) => !m)}
-        onToggleShuffle={() => setIsShuffle((s) => !s)}
-        onCycleRepeat={handleCycleRepeat}
-        onToggleLike={handleToggleLike}
-        onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-          onOpenQueue={() => { setPlayerMode('island'); setQueuePanelOpen(true); }}
-        onOpenEqualizer={() => { setPlayerMode('island'); setEqualizerOpen(true); }}
-        onOpenSleepTimer={() => { setPlayerMode('island'); setQueuePanelOpen(true); }}
-        onShare={() => { setPlayerMode('island'); openShareSheet('track', currentSong); }}
-      />
+      <LazySuspense fallback={<LazyChunkSpinner />}>
+        <NowPlayingFullscreen
+          isOpen={playerMode === 'fullscreen'}
+          onClose={() => setPlayerMode('hidden')}
+          onCollapse={triggerIslandMorph}
+          currentSong={currentSong}
+          isPlaying={isPlaying}
+          isLoadingAudio={isLoadingAudio}
+          currentTime={currentTime}
+          duration={duration}
+          volume={volume}
+          isMuted={isMuted}
+          isShuffle={isShuffle}
+          repeatMode={repeatMode}
+          isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
+          onTogglePlay={handleTogglePlay}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onSeek={handleSeek}
+          onVolumeChange={handleVolumeChange}
+          onToggleMute={() => setIsMuted((m) => !m)}
+          onToggleShuffle={() => setIsShuffle((s) => !s)}
+          onCycleRepeat={handleCycleRepeat}
+          onToggleLike={handleToggleLike}
+          upNext={queue.slice(currentIndex + 1)}
+          onPlayUpNext={handlePlayUpNext}
+          onRemoveUpNext={(song) => handleQueueRemove(song.id)}
+          sleepTimerActive={!!sleepTimer}
+          sleepTimerRemaining={sleepTimerRemaining}
+          onStartSleepTimer={startSleepTimer}
+          onCancelSleepTimer={cancelSleepTimer}
+          onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
+          onOpenEqualizer={() => { setPlayerMode('island'); setEqualizerOpen(true); }}
+          onShare={() => { setPlayerMode('island'); openShareSheet('track', currentSong); }}
+        />
+      </LazySuspense>
 
       <ShareSheet
         isOpen={shareSheetOpen}
