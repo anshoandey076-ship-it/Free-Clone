@@ -190,7 +190,7 @@ export function validateCredentials({ mode, entry = 'email', email, username, pa
   const normalizedUsername = normalizeUsername(username);
 
   if (entry === 'demo') {
-    if (!normalizedUsername) errors.username = 'Enter your legacy demo username.';
+    if (!normalizedUsername) errors.username = 'Enter your username.';
     else if (!/^[a-z0-9_]{3,30}$/.test(normalizedUsername)) {
       errors.username = 'Username can only contain lowercase letters, numbers, and underscores (3–30 characters).';
     }

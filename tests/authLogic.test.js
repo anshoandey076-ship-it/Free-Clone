@@ -73,9 +73,9 @@ describe('credential validation', () => {
     expect(result.values.email).toBe('user@example.com');
   });
 
-  it('requires a legacy demo username and forbids demo signup copy', () => {
+  it('requires a valid username for username signup', () => {
     const result = validateCredentials({ mode: 'signup', entry: 'demo', username: '!!!', password: 'abcdefghijkl' });
-    expect(result.errors.username).toMatch(/3–30|Enter your legacy/);
+    expect(result.errors.username).toMatch(/3–30|Enter your username/);
   });
 
   it('normalizes usernames and emails', () => {

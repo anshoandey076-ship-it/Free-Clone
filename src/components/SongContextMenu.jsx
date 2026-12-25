@@ -7,9 +7,9 @@ import {
   ListPlus,
   UserRound,
   Heart,
-  Check,
   ChevronRight,
 } from 'lucide-react';
+import { PlaylistSuggestPanel } from './PlaylistSuggestPopover';
 
 export default function SongContextMenu({
   song,
@@ -20,15 +20,27 @@ export default function SongContextMenu({
   onAddToPlaylist,
   onSelectArtist,
   onToggleLike,
+  onOpenCreatePlaylist,
   className = '',
 }) {
   const [open, setOpen] = useState(false);
-  const [showPlaylists, setShowPlaylists] = useState(false);
-  const [addedId, setAddedId] = useState(null);
+  const [hoverAddOpen, setHoverAddOpen] = useState(false);
+  const hoverRowRef = useRef(null);
+  const hoverCloseTimer = useRef(null);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
   const [position, setPosition] = useState({ top: 0, left: 0, flip: false, alignRight: false });
   const [positioned, setPositioned] = useState(false);
+
+  const cancelCloseHoverAdd = () => {
+    if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
+    hoverCloseTimer.current = null;
+  };
+
+  const scheduleCloseHoverAdd = () => {
+    cancelCloseHoverAdd();
+    hoverCloseTimer.current = setTimeout(() => setHoverAddOpen(false), 220);
+  };
 
   // Measure the trigger button + rendered menu, then pin the portaled menu to
   // the button with position: fixed. Flips up / aligns right when there is no
@@ -73,10 +85,12 @@ export default function SongContextMenu({
         buttonRef.current &&
         !buttonRef.current.contains(e.target) &&
         menuRef.current &&
-        !menuRef.current.contains(e.target)
+        !menuRef.current.contains(e.target) &&
+        hoverRowRef.current &&
+        !hoverRowRef.current.contains(e.target)
       ) {
         setOpen(false);
-        setShowPlaylists(false);
+        setHoverAddOpen(false);
         setPositioned(false);
       }
     };
@@ -84,7 +98,7 @@ export default function SongContextMenu({
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setOpen(false);
-        setShowPlaylists(false);
+        setHoverAddOpen(false);
         setPositioned(false);
       }
     };
@@ -107,7 +121,7 @@ export default function SongContextMenu({
     e.stopPropagation();
     fn?.();
     setOpen(false);
-    setShowPlaylists(false);
+    setHoverAddOpen(false);
   };
 
   return (
@@ -118,7 +132,7 @@ export default function SongContextMenu({
           onClick={(e) => {
             e.stopPropagation();
             setOpen((v) => !v);
-            setShowPlaylists(false);
+            setHoverAddOpen(false);
           }}
           aria-label={`More options for ${song.title}`}
           title="More options"
@@ -144,126 +158,110 @@ export default function SongContextMenu({
               }`,
             }}
           >
-            {showPlaylists ? (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowPlaylists(false);
-                  }}
-                  className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-1.5 text-xs font-bold text-[#1ED760] hover:bg-[#1C1C1C] rounded-md cursor-pointer btn-lift btn-press btn-focus"
-                >
-                  ← Back to menu
-                </button>
-                <div className="my-1 h-px bg-white/10" />
-                {playlists.length === 0 ? (
-                  <p className="px-2.5 py-2 text-[#A7A7A7]">No playlists yet</p>
-                ) : (
-                  playlists.map((pl) => {
-                    const alreadyIn = pl.songIds?.includes(song.id);
-                    return (
-                      <button
-                        key={pl.id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onAddToPlaylist?.(pl.id, song);
-                          setAddedId(pl.id);
-                          setTimeout(() => {
-                            setAddedId(null);
-                            setOpen(false);
-                            setShowPlaylists(false);
-                          }, 500);
-                        }}
-                        className="w-full flex items-center gap-3 justify-between whitespace-nowrap px-2.5 py-2 rounded-lg text-white hover:bg-white/10 text-left cursor-pointer btn-lift btn-press btn-focus"
-                      >
-                        <span className="truncate">{pl.name}</span>
-                        {(alreadyIn || addedId === pl.id) && (
-                          <Check className="w-3.5 h-3.5 text-[#1ED760] shrink-0" />
-                        )}
-                      </button>
-                    );
-                  })
-                )}
-              </>
-            ) : (
-              <>
-                {onAddToQueue && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleAction(e, () => onAddToQueue(song))}
-                    className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
-                  >
-                    <ListMusic className="w-4 h-4 text-[#A7A7A7]" />
-                    <span>Add to Queue</span>
-                  </button>
-                )}
+            {onAddToQueue && (
+              <button
+                type="button"
+                onClick={(e) => handleAction(e, () => onAddToQueue(song))}
+                className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
+              >
+                <ListMusic className="w-4 h-4 text-[#A7A7A7]" />
+                <span>Add to Queue</span>
+              </button>
+            )}
 
-                {onPlayNext && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleAction(e, () => onPlayNext(song))}
-                    className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
-                  >
-                    <ListEnd className="w-4 h-4 text-[#A7A7A7]" />
-                    <span>Play Next</span>
-                  </button>
-                )}
+            {onPlayNext && (
+              <button
+                type="button"
+                onClick={(e) => handleAction(e, () => onPlayNext(song))}
+                className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
+              >
+                <ListEnd className="w-4 h-4 text-[#A7A7A7]" />
+                <span>Play Next</span>
+              </button>
+            )}
 
-                {onAddToPlaylist && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowPlaylists(true);
-                    }}
-                    className="w-full flex items-center gap-3 justify-between whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <ListPlus className="w-4 h-4 text-[#A7A7A7]" />
-                      <span>Add to Playlist</span>
-                    </span>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#A7A7A7]" />
-                  </button>
-                )}
+            {onAddToPlaylist && (
+              <button
+                ref={hoverRowRef}
+                type="button"
+                onMouseEnter={() => {
+                  cancelCloseHoverAdd();
+                  setHoverAddOpen(true);
+                }}
+                onMouseLeave={scheduleCloseHoverAdd}
+                onFocus={() => {
+                  cancelCloseHoverAdd();
+                  setHoverAddOpen(true);
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setHoverAddOpen((v) => !v);
+                }}
+                aria-expanded={hoverAddOpen}
+                className="w-full flex items-center gap-3 justify-between whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ListPlus className="w-4 h-4 text-[#A7A7A7]" />
+                  <span>Add to Playlist</span>
+                </span>
+                <ChevronRight
+                  className={`w-3.5 h-3.5 text-[#A7A7A7] transition-transform duration-150 ${hoverAddOpen ? 'rotate-90' : ''}`}
+                />
+              </button>
+            )}
 
-                {song.artistId && onSelectArtist && (
-                  <button
-                    type="button"
-                    onClick={(e) =>
-                      handleAction(e, () => onSelectArtist(song.artistId))
-                    }
-                    className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
-                  >
-                    <UserRound className="w-4 h-4 text-[#A7A7A7]" />
-                    <span>Go to Artist</span>
-                  </button>
-                )}
+            {song.artistId && onSelectArtist && (
+              <button
+                type="button"
+                onClick={(e) =>
+                  handleAction(e, () => onSelectArtist(song.artistId))
+                }
+                className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
+              >
+                <UserRound className="w-4 h-4 text-[#A7A7A7]" />
+                <span>Go to Artist</span>
+              </button>
+            )}
 
-                <div className="my-1 h-px bg-white/10" />
+            <div className="my-1 h-px bg-white/10" />
 
-                {onToggleLike && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleAction(e, () => onToggleLike(song))}
-                    className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
-                  >
-                    <Heart
-                      className={`w-4 h-4 ${
-                        isLiked ? 'text-[#1ED760] fill-[#1ED760]' : 'text-[#A7A7A7]'
-                      }`}
-                    />
-                    <span>
-                      {isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
-                    </span>
-                  </button>
-                )}
-              </>
+            {onToggleLike && (
+              <button
+                type="button"
+                onClick={(e) => handleAction(e, () => onToggleLike(song))}
+                className="w-full flex items-center gap-3 whitespace-nowrap text-left px-2.5 py-2 rounded-lg text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
+              >
+                <Heart
+                  className={`w-4 h-4 ${
+                    isLiked ? 'text-[#1ED760] fill-[#1ED760]' : 'text-[#A7A7A7]'
+                  }`}
+                />
+                <span>
+                  {isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
+                </span>
+              </button>
             )}
           </div>,
           document.body
         )}
+
+      {open && hoverAddOpen && (
+        <PlaylistSuggestPanel
+          anchorEl={hoverRowRef}
+          song={song}
+          playlists={playlists}
+          onAdd={onAddToPlaylist}
+          onOpenCreate={onOpenCreatePlaylist}
+          onClose={() => setHoverAddOpen(false)}
+          panelHandlers={{
+            onMouseEnter: () => {
+              cancelCloseHoverAdd();
+              setHoverAddOpen(true);
+            },
+            onMouseLeave: scheduleCloseHoverAdd,
+          }}
+        />
+      )}
     </>
   );
 }

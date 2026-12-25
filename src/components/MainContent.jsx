@@ -33,6 +33,7 @@ import { CountUpNumber, FlipListItem, SpotlightCard, ScrollRevealSection } from 
 import { GlidePillNav } from './GlideTabs';
 import ShowCard from './ShowCard';
 import TrackRow from './TrackRow';
+import PlaylistCover from './PlaylistCover';
 import { ArtistViewSkeleton, SongSkeletonGrid, ArtistSkeletonGrid } from './Skeleton';
 import Button from './Button';
 import ErrorState from './ErrorState';
@@ -972,12 +973,14 @@ export default function MainContent({
     return (
       <div className="pb-10 animate-fade-in">
         <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-8 pb-6 flex flex-col sm:flex-row sm:items-end gap-5">
-          <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-md bg-[#242424] border border-[#7C7C7C]/30 flex items-center justify-center shrink-0">
-            <ListMusic
-              className="w-16 h-16"
-              style={{ color: playlist.accent || '#1ED760' }}
-            />
-          </div>
+          <PlaylistCover
+            songs={baseSongs}
+            accent={playlist.accent || '#1ED760'}
+            className="w-36 h-36 sm:w-44 sm:h-44 rounded-md"
+            iconClassName="w-16 h-16"
+            thumbSize={240}
+            alt={`${playlist.name} cover collage`}
+          />
 
           <div className="min-w-0 flex-1 space-y-2">
             <span className="text-label-sm font-label text-[#B3B3B3]">Playlist</span>
@@ -1423,28 +1426,33 @@ export default function MainContent({
             </div>
           </button>
 
-          {playlists.map((pl) => (
-            <button
-              key={pl.id}
-              type="button"
-              onClick={() => onNavigate({ type: 'playlist', id: pl.id })}
-              className="text-left rounded-md p-5 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer flex flex-col justify-between min-h-[156px] btn-lift btn-press btn-focus"
-            >
-              <div className="w-11 h-11 rounded-md flex items-center justify-center bg-[#242424]">
-                <ListMusic
-                  className="w-5 h-5"
-                  style={{ color: pl.accent || '#1ED760' }}
+          {playlists.map((pl) => {
+            const plSongs = (pl.songIds || []).map((id) => trackMap[id]).filter(Boolean);
+            return (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => onNavigate({ type: 'playlist', id: pl.id })}
+                className="text-left rounded-md p-5 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer flex flex-col justify-between min-h-[156px] btn-lift btn-press btn-focus"
+              >
+                <PlaylistCover
+                  songs={plSongs}
+                  accent={pl.accent || '#1ED760'}
+                  className="w-12 h-12 rounded-md"
+                  iconClassName="w-5 h-5"
+                  thumbSize={96}
+                  alt={`${pl.name} cover`}
                 />
-              </div>
-              <div>
-                <h2 className="text-headline-md text-white truncate">{pl.name}</h2>
-                <p className="text-caption text-[#B3B3B3] truncate mt-0.5">
-                  {pl.songIds.length}{' '}
-                  {pl.songIds.length === 1 ? 'song' : 'songs'}
-                </p>
-              </div>
-            </button>
-          ))}
+                <div>
+                  <h2 className="text-headline-md text-white truncate">{pl.name}</h2>
+                  <p className="text-caption text-[#B3B3B3] truncate mt-0.5">
+                    {pl.songIds.length}{' '}
+                    {pl.songIds.length === 1 ? 'song' : 'songs'}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
     );

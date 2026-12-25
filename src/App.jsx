@@ -1086,7 +1086,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
             sourceLabel = 'render-fallback';
             try {
               await startAudioElement(proxyUrl, sourceLabel, attempt, {
-                timeoutMs: 20000,
+                timeoutMs: 10000,
                 isFallback: true,
               });
             } catch (fallbackErr) {
