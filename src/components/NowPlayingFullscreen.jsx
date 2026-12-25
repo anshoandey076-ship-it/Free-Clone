@@ -23,7 +23,6 @@ import {
 import { formatTime } from '../data/musicData';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import { fetchTrackLyrics } from '../lib/lyrics';
-import { LiquidHeartButton } from './MotionPrimitives';
 
 function formatSleepTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -73,6 +72,7 @@ export default function NowPlayingFullscreen({
   const chromeRef = useRef(null);
   const artworkBoxRef = useRef(null);
   const [showLyrics, setShowLyrics] = useState(false);
+  const [likeBurstKey, setLikeBurstKey] = useState(0);
   const [lyricsState, setLyricsState] = useState({ loading: false, synced: [], plain: '', error: '' });
 
   useEffect(() => {
@@ -467,16 +467,31 @@ export default function NowPlayingFullscreen({
           <div className="flex items-center justify-center gap-4">
             <button
               type="button"
-              onClick={onToggleLike}
+              onClick={() => {
+                if (!isLiked) setLikeBurstKey((k) => k + 1);
+                onToggleLike?.(currentSong);
+              }}
               aria-label={isLiked ? 'Unlike' : 'Like'}
               aria-pressed={isLiked}
               title={isLiked ? 'Liked (click to unlike)' : 'Like'}
-              className={`relative w-10 h-10 flex items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] btn-lift btn-press btn-focus ${
+              className={`relative w-10 h-10 flex items-center justify-center rounded-full transition-colors duration-200 btn-lift btn-press btn-focus ${
                 isLiked
-                  ? 'bg-[#1ED760] text-[#000000] scale-105 shadow-[0_0_20px_rgba(30,215,96,0.45)]'
-                  : 'text-[#B3B3B3] hover:text-white hover:bg-white/10 scale-100'
+                  ? 'bg-[#1ED760] text-[#000000] shadow-[0_0_20px_rgba(30,215,96,0.45)] animate-like-pop'
+                  : 'text-[#B3B3B3] hover:text-white hover:bg-white/10'
               }`}
             >
+              {isLiked && likeBurstKey > 0 && (
+                <span key={likeBurstKey} className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                  <span className="absolute inset-0 rounded-full border-2 border-[#1ED760] animate-like-ring" />
+                  {[0, 60, 120, 180, 240, 300].map((deg) => (
+                    <span
+                      key={deg}
+                      className="absolute w-1.5 h-1.5 rounded-full bg-[#1ED760] animate-like-spark"
+                      style={{ '--spark-angle': `${deg}deg` }}
+                    />
+                  ))}
+                </span>
+              )}
               <span className="relative w-6 h-6 flex items-center justify-center" aria-hidden="true">
                 <Heart
                   className={`w-6 h-6 absolute transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
