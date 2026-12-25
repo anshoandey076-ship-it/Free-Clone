@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import { INITIAL_PLAYLISTS } from './data/musicData';
 import { supabase } from './lib/supabase';
@@ -40,6 +40,17 @@ import Footer from './components/Footer';
 import DynamicIsland from './components/DynamicIsland';
 import NotFound from './components/NotFound';
 import { NowPlayingFullscreen, PlaylistModal, LazySuspense } from './components/lazyViews';
+
+// Memoize the shell so playback ticks (currentTime/duration) and unrelated
+// state changes don't force full re-renders of the sidebar / top bar / main
+// content / footer / now-playing panel. The memo only works because every
+// function prop passed below is a stable useCallback.
+const MemoSidebar = React.memo(Sidebar);
+const MemoTopBar = React.memo(TopBar);
+const MemoMainContent = React.memo(MainContent);
+const MemoFooter = React.memo(Footer);
+const MemoNowPlayingPanel = React.memo(NowPlayingPanel);
+const MemoPlayerBar = React.memo(PlayerBar);
 
 const STORAGE_KEYS = {
   LIKED: 'catalyst_liked_songs_v2',
@@ -269,6 +280,10 @@ const [syncError, setSyncError] = useState(null);
       return changed ? next : prev;
     });
   }, []);
+
+  // O(1) membership test for the "liked" check instead of likedIds.includes()
+  // per row (which is O(n) per row → O(n²) across the list maps in MainContent).
+  const likedSet = useMemo(() => new Set(likedIds), [likedIds]);
 
   // Persist user collections to localStorage when browsing as a guest
   useEffect(() => {
@@ -550,10 +565,10 @@ if (event === 'SIGNED_OUT') {
     };
   }, [syncFromCloud]);
 
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut().catch(() => {});
-  };
+  }, []);
 
   // Fetch Home Trending Songs & Popular Artists on mount.
   // Never blocks the shell: cached data paints first, this refreshes in the
@@ -1179,44 +1194,50 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     loadAndPlayTrack(queue[prevIdx]);
   }, [queue, currentIndex, duration, loadAndPlayTrack]);
 
-  const handlePlaySong = (song, contextQueue = null) => {
-    if (!song) return;
-    if (currentSong?.id === song.id && audioRef.current?.src) {
-      handleTogglePlay();
-      return;
-    }
+  const handlePlaySong = useCallback(
+    (song, contextQueue = null) => {
+      if (!song) return;
+      if (currentSong?.id === song.id && audioRef.current?.src) {
+        handleTogglePlay();
+        return;
+      }
 
-    cacheTracks([song]);
-    const sourceQueue =
-      contextQueue && contextQueue.length > 0
-        ? contextQueue
-        : queue.length > 0
-        ? queue
-        : [song];
+      cacheTracks([song]);
+      const sourceQueue =
+        contextQueue && contextQueue.length > 0
+          ? contextQueue
+          : queue.length > 0
+          ? queue
+          : [song];
 
-    const idxInSource = sourceQueue.findIndex((s) => s.id === song.id);
-    if (idxInSource !== -1) {
-      setQueue(sourceQueue);
-      setCurrentIndex(idxInSource);
-    } else {
-      const nextQueue = [song, ...sourceQueue];
-      setQueue(nextQueue);
-      setCurrentIndex(0);
-    }
+      const idxInSource = sourceQueue.findIndex((s) => s.id === song.id);
+      if (idxInSource !== -1) {
+        setQueue(sourceQueue);
+        setCurrentIndex(idxInSource);
+      } else {
+        const nextQueue = [song, ...sourceQueue];
+        setQueue(nextQueue);
+        setCurrentIndex(0);
+      }
 
-    loadAndPlayTrack(song);
-    setPlayerMode('fullscreen'); // ADD THIS LINE TO SET PLAYER MODE ON PLAY
-  };
+      loadAndPlayTrack(song);
+      setPlayerMode('fullscreen'); // ADD THIS LINE TO SET PLAYER MODE ON PLAY
+    },
+    [currentSong, handleTogglePlay, cacheTracks, queue, loadAndPlayTrack]
+  );
 
-  const handlePlayQueue = (newQueue, startIndex = 0) => {
-    if (!newQueue || newQueue.length === 0) return;
-    cacheTracks(newQueue);
-    setQueue(newQueue);
-    setCurrentIndex(startIndex);
-    loadAndPlayTrack(newQueue[startIndex]);
-  };
+  const handlePlayQueue = useCallback(
+    (newQueue, startIndex = 0) => {
+      if (!newQueue || newQueue.length === 0) return;
+      cacheTracks(newQueue);
+      setQueue(newQueue);
+      setCurrentIndex(startIndex);
+      loadAndPlayTrack(newQueue[startIndex]);
+    },
+    [cacheTracks, loadAndPlayTrack]
+  );
 
-  const handlePlayArtist = async (artistId) => {
+  const handlePlayArtist = useCallback(async (artistId) => {
     try {
       const res = await fetch(apiUrl(`/api/artist?id=${encodeURIComponent(artistId)}`));
       if (!res.ok) return;
@@ -1227,7 +1248,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     } catch {
       // ignore
     }
-  };
+  }, [handlePlayQueue]);
 
   const handleSeek = useCallback((seconds) => {
     const audio = audioRef.current;
@@ -1318,10 +1339,78 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
   };
 
   // Share
-  const openShareSheet = (type, data) => {
-    setShareTarget({ type, data });
-    setShareSheetOpen(true);
-  };
+  const openShareSheet = useCallback(
+    (type, data) => {
+      setShareTarget({ type, data });
+      setShareSheetOpen(true);
+    },
+    []
+  );
+
+  // ---- Stable action callbacks so the memoized shell (Sidebar/TopBar/
+  // MainContent/Footer/NowPlayingPanel/PlayerBar) can skip re-rendering on
+  // playback ticks (currentTime/duration) and other unrelated state changes.
+  const openPlaylistModal = useCallback(() => setPlaylistModalOpen(true), []);
+  const openMobileMenu = useCallback(() => setMobileMenuOpen(true), []);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const toggleSidebarCollapse = useCallback(
+    () => setSidebarCollapsed((c) => !c),
+    []
+  );
+  const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
+  const openEqualizer = useCallback(() => setEqualizerOpen(true), []);
+  const openQueue = useCallback(() => setPlayerMode('fullscreen'), []);
+  const openNowPlaying = useCallback(() => setPlayerMode('fullscreen'), []);
+  const openLyrics = useCallback(() => setLyricsOpen(true), []);
+  const closeNowPlayingPanel = useCallback(
+    () => setNowPlayingPanelOpen(false),
+    []
+  );
+  const toggleNowPlayingPanel = useCallback(
+    () => setNowPlayingPanelOpen((v) => !v),
+    []
+  );
+  const toggleLyrics = useCallback(() => setLyricsOpen((v) => !v), []);
+  const toggleMute = useCallback(() => setIsMuted((m) => !m), []);
+  const toggleShuffle = useCallback(() => setIsShuffle((s) => !s), []);
+  const openSleepTimer = useCallback(() => setPlayerMode('fullscreen'), []);
+  const openTrackShare = useCallback(
+    () => openShareSheet('track', currentSong),
+    [openShareSheet, currentSong]
+  );
+  const handleSelectSearchHistory = useCallback(
+    (q) => {
+      setSearchQuery(q);
+      saveSearchQuery(q);
+    },
+    [saveSearchQuery]
+  );
+  const handleSelectGenreSearch = useCallback(
+    (genre) => {
+      setSearchQuery(genre);
+      saveSearchQuery(genre);
+    },
+    [saveSearchQuery]
+  );
+  const handleRetryPodcast = useCallback(
+    () => loadPodcastShow(activeView.id),
+    [loadPodcastShow, activeView]
+  );
+  const handleAudioQualityChange = useCallback(
+    (q) => setPrefs((prev) => ({ ...prev, audioQuality: q })),
+    []
+  );
+  const handlePlaybackRateChange = useCallback(
+    (rate) => setPrefs((prev) => ({ ...prev, playbackRate: rate })),
+    []
+  );
+  const handleSelectArtist = useCallback(
+    (id) => handleNavigate({ type: 'artist', id }),
+    [handleNavigate]
+  );
+  const handlePlaySongFromPanel = useCallback((s) => handlePlaySong(s), [
+    handlePlaySong,
+  ]);
 
   // Keep latest callbacks in refs so Media Session handlers stay bound cleanly
   const mediaCallbacksRef = useRef({});
@@ -1456,46 +1545,52 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     };
   }, []);
 
-  const handleVolumeChange = (val) => {
-    setVolume(val);
-    if (val > 0 && isMuted) {
-      setIsMuted(false);
-    }
-  };
+  const handleVolumeChange = useCallback(
+    (val) => {
+      setVolume(val);
+      if (val > 0 && isMuted) {
+        setIsMuted(false);
+      }
+    },
+    [isMuted]
+  );
 
-  const handleToggleLike = (songOrId) => {
-    const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
-    const id = typeof songOrId === 'object' ? songOrId?.id : songOrId;
-    if (!id) return;
-    if (songObj) cacheTracks([songObj]);
+  const handleToggleLike = useCallback(
+    (songOrId) => {
+      const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
+      const id = typeof songOrId === 'object' ? songOrId?.id : songOrId;
+      if (!id) return;
+      if (songObj) cacheTracks([songObj]);
 
-    const currentlyLiked = likedIds.includes(id);
-    const previousLikedIds = likedIds;
-    setLikedIds((prev) =>
-      currentlyLiked ? prev.filter((x) => x !== id) : [id, ...prev]
-    );
-    showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
+      const currentlyLiked = likedIds.includes(id);
+      const previousLikedIds = likedIds;
+      setLikedIds((prev) =>
+        currentlyLiked ? prev.filter((x) => x !== id) : [id, ...prev]
+      );
+      showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
 
 if (user?.id) {
-      setSyncStatus('syncing');
-      runOptimisticMutation({
-        applyOptimistic: () => {},
-        persist: () =>
-          currentlyLiked
-            ? removeLikedSong(user.id, id)
-            : addLikedSong(user.id, songObj || { id, title: 'Unknown Track' }),
-        rollback: () => setLikedIds(previousLikedIds),
-        onSuccess: () => {
-          setSyncStatus('synced');
-          setSyncError(null);
-        },
-        onError: (err) => {
-          setSyncStatus('error');
-          setSyncError(formatSyncError(err));
-        },
-      }).catch(() => {});
-    }
-  };
+        setSyncStatus('syncing');
+        runOptimisticMutation({
+          applyOptimistic: () => {},
+          persist: () =>
+            currentlyLiked
+              ? removeLikedSong(user.id, id)
+              : addLikedSong(user.id, songObj || { id, title: 'Unknown Track' }),
+          rollback: () => setLikedIds(previousLikedIds),
+          onSuccess: () => {
+            setSyncStatus('synced');
+            setSyncError(null);
+          },
+          onError: (err) => {
+            setSyncStatus('error');
+            setSyncError(formatSyncError(err));
+          },
+        }).catch(() => {});
+      }
+    },
+    [trackMap, cacheTracks, likedIds, showToast, user]
+  );
 
   const handleCreatePlaylist = ({ name, description, accent }) => {
     const tempId =
@@ -1541,34 +1636,117 @@ if (user?.id) {
     }
   };
 
-const handleAddToPlaylist = (playlistId, songOrId) => {
-    const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
-    const songId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
-    if (!songId) return;
-    if (songObj) cacheTracks([songObj]);
-    const playlist = playlists.find((pl) => pl.id === playlistId);
-    const position = playlist?.songIds?.length || 0;
-    const previousPlaylists = playlists;
-    setPlaylists((prev) =>
-      prev.map((pl) =>
-        pl.id === playlistId && !pl.songIds.includes(songId)
-          ? { ...pl, songIds: [...pl.songIds, songId] }
-          : pl
-      )
-    );
-    showToast('Added track to playlist');
+ const handleAddToPlaylist = useCallback(
+    (playlistId, songOrId) => {
+      const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
+      const songId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
+      if (!songId) return;
+      if (songObj) cacheTracks([songObj]);
+      const playlist = playlists.find((pl) => pl.id === playlistId);
+      const position = playlist?.songIds?.length || 0;
+      const previousPlaylists = playlists;
+      setPlaylists((prev) =>
+        prev.map((pl) =>
+          pl.id === playlistId && !pl.songIds.includes(songId)
+            ? { ...pl, songIds: [...pl.songIds, songId] }
+            : pl
+        )
+      );
+      showToast('Added track to playlist');
 
-    if (user?.id) {
+      if (user?.id) {
+        setSyncStatus('syncing');
+        runOptimisticMutation({
+          applyOptimistic: () => {},
+          persist: () =>
+            addSongToCloudPlaylist(
+              user.id,
+              playlistId,
+              songObj || { id: songId, title: 'Unknown Track' },
+              position
+            ),
+          rollback: () => setPlaylists(previousPlaylists),
+          onSuccess: () => {
+            setSyncStatus('synced');
+            setSyncError(null);
+          },
+          onError: (err) => {
+            setPlaylists(previousPlaylists);
+            setSyncStatus('error');
+            setSyncError(formatSyncError(err));
+          },
+        }).catch(() => {});
+      }
+    },
+    [trackMap, cacheTracks, playlists, showToast, user]
+  );
+
+  const handleRemoveFromPlaylist = useCallback(
+    (playlistId, songId) => {
+      const previousPlaylists = playlists;
+      setPlaylists((prev) =>
+        prev.map((pl) =>
+          pl.id === playlistId
+            ? { ...pl, songIds: pl.songIds.filter((id) => id !== songId) }
+            : pl
+        )
+      );
+      const targetPlaylist = playlists.find((pl) => pl.id === playlistId);
+      const removedIdx = targetPlaylist ? targetPlaylist.songIds.indexOf(songId) : -1;
+      const removedSong = trackMap[songId];
+      showToast('Removed track from playlist', {
+        actionLabel: 'Undo',
+        duration: 5000,
+        onAction: () => {
+          setPlaylists((prev) =>
+            prev.map((pl) => {
+              if (pl.id !== playlistId || pl.songIds.includes(songId)) return pl;
+              const nextIds = [...pl.songIds];
+              const insertAt = removedIdx >= 0 ? Math.min(removedIdx, nextIds.length) : nextIds.length;
+              nextIds.splice(insertAt, 0, songId);
+              return { ...pl, songIds: nextIds };
+            })
+          );
+          if (user?.id && removedSong) {
+            addSongToCloudPlaylist(user.id, playlistId, removedSong, Math.max(0, removedIdx)).catch(() => {});
+          }
+        },
+      });
+
+      if (user?.id) {
+        setSyncStatus('syncing');
+        runOptimisticMutation({
+          applyOptimistic: () => {},
+          persist: () => removeSongFromCloudPlaylist(user.id, playlistId, songId),
+          rollback: () => setPlaylists(previousPlaylists),
+          onSuccess: () => {
+            setSyncStatus('synced');
+            setSyncError(null);
+          },
+          onError: (err) => {
+            setPlaylists(previousPlaylists);
+            setSyncStatus('error');
+            setSyncError(formatSyncError(err));
+          },
+        }).catch(() => {});
+      }
+    },
+    [playlists, trackMap, showToast, user]
+  );
+
+  const handleUpdatePlaylist = useCallback(
+    (playlistId, updates) => {
+      const previousPlaylists = playlists;
+      setPlaylists((prev) =>
+        prev.map((pl) => (pl.id === playlistId ? { ...pl, ...updates } : pl))
+      );
+      showToast('Playlist updated');
+
+      if (!user?.id) return;
       setSyncStatus('syncing');
       runOptimisticMutation({
         applyOptimistic: () => {},
-        persist: () =>
-          addSongToCloudPlaylist(
-            user.id,
-            playlistId,
-            songObj || { id: songId, title: 'Unknown Track' },
-            position
-          ),
+        persist: () => updateCloudPlaylist(user.id, playlistId, updates),
         rollback: () => setPlaylists(previousPlaylists),
         onSuccess: () => {
           setSyncStatus('synced');
@@ -1580,45 +1758,30 @@ const handleAddToPlaylist = (playlistId, songOrId) => {
           setSyncError(formatSyncError(err));
         },
       }).catch(() => {});
-    }
-  };
+    },
+    [playlists, showToast, user]
+  );
 
-  const handleRemoveFromPlaylist = (playlistId, songId) => {
-    const previousPlaylists = playlists;
-    setPlaylists((prev) =>
-      prev.map((pl) =>
-        pl.id === playlistId
-          ? { ...pl, songIds: pl.songIds.filter((id) => id !== songId) }
-          : pl
-      )
-    );
-    const targetPlaylist = playlists.find((pl) => pl.id === playlistId);
-    const removedIdx = targetPlaylist ? targetPlaylist.songIds.indexOf(songId) : -1;
-    const removedSong = trackMap[songId];
-    showToast('Removed track from playlist', {
-      actionLabel: 'Undo',
-      duration: 5000,
-      onAction: () => {
-        setPlaylists((prev) =>
-          prev.map((pl) => {
-            if (pl.id !== playlistId || pl.songIds.includes(songId)) return pl;
-            const nextIds = [...pl.songIds];
-            const insertAt = removedIdx >= 0 ? Math.min(removedIdx, nextIds.length) : nextIds.length;
-            nextIds.splice(insertAt, 0, songId);
-            return { ...pl, songIds: nextIds };
-          })
-        );
-        if (user?.id && removedSong) {
-          addSongToCloudPlaylist(user.id, playlistId, removedSong, Math.max(0, removedIdx)).catch(() => {});
-        }
-      },
-    });
+  const handleReorderPlaylistTrack = useCallback(
+    (playlistId, fromIdx, toIdx) => {
+      const playlist = playlists.find((pl) => pl.id === playlistId);
+      if (!playlist) return;
+      const nextIds = moveItem(playlist.songIds, fromIdx, toIdx);
+      if (nextIds === playlist.songIds) return;
 
-    if (user?.id) {
+      const previousPlaylists = playlists;
+      setPlaylists((prev) =>
+        prev.map((pl) =>
+          pl.id === playlistId ? { ...pl, songIds: nextIds } : pl
+        )
+      );
+      showToast('Playlist reordered');
+
+      if (!user?.id) return;
       setSyncStatus('syncing');
       runOptimisticMutation({
         applyOptimistic: () => {},
-        persist: () => removeSongFromCloudPlaylist(user.id, playlistId, songId),
+        persist: () => reorderCloudPlaylistSongs(user.id, playlistId, nextIds, trackMap),
         rollback: () => setPlaylists(previousPlaylists),
         onSuccess: () => {
           setSyncStatus('synced');
@@ -1630,83 +1793,33 @@ const handleAddToPlaylist = (playlistId, songOrId) => {
           setSyncError(formatSyncError(err));
         },
       }).catch(() => {});
-    }
-  };
+    },
+    [playlists, showToast, user, trackMap]
+  );
 
-  const handleUpdatePlaylist = (playlistId, updates) => {
-    const previousPlaylists = playlists;
-    setPlaylists((prev) =>
-      prev.map((pl) => (pl.id === playlistId ? { ...pl, ...updates } : pl))
-    );
-    showToast('Playlist updated');
+  const handleToggleFollowArtist = useCallback(
+    (artist) => {
+      if (!artist?.id) return;
+      setFollowedArtistIds((prev) => {
+        const exists = prev.includes(artist.id);
+        showToast(exists ? `Unfollowed ${artist.name} on this device` : `Following ${artist.name} on this device`);
+        return exists ? prev.filter((id) => id !== artist.id) : [artist.id, ...prev];
+      });
+    },
+    [showToast]
+  );
 
-    if (!user?.id) return;
-    setSyncStatus('syncing');
-    runOptimisticMutation({
-      applyOptimistic: () => {},
-      persist: () => updateCloudPlaylist(user.id, playlistId, updates),
-      rollback: () => setPlaylists(previousPlaylists),
-      onSuccess: () => {
-        setSyncStatus('synced');
-        setSyncError(null);
-      },
-      onError: (err) => {
-        setPlaylists(previousPlaylists);
-        setSyncStatus('error');
-        setSyncError(formatSyncError(err));
-      },
-    }).catch(() => {});
-  };
-
-  const handleReorderPlaylistTrack = (playlistId, fromIdx, toIdx) => {
-    const playlist = playlists.find((pl) => pl.id === playlistId);
-    if (!playlist) return;
-    const nextIds = moveItem(playlist.songIds, fromIdx, toIdx);
-    if (nextIds === playlist.songIds) return;
-
-    const previousPlaylists = playlists;
-    setPlaylists((prev) =>
-      prev.map((pl) =>
-        pl.id === playlistId ? { ...pl, songIds: nextIds } : pl
-      )
-    );
-    showToast('Playlist reordered');
-
-    if (!user?.id) return;
-    setSyncStatus('syncing');
-    runOptimisticMutation({
-      applyOptimistic: () => {},
-      persist: () => reorderCloudPlaylistSongs(user.id, playlistId, nextIds, trackMap),
-      rollback: () => setPlaylists(previousPlaylists),
-      onSuccess: () => {
-        setSyncStatus('synced');
-        setSyncError(null);
-      },
-      onError: (err) => {
-        setPlaylists(previousPlaylists);
-        setSyncStatus('error');
-        setSyncError(formatSyncError(err));
-      },
-    }).catch(() => {});
-  };
-
-  const handleToggleFollowArtist = (artist) => {
-    if (!artist?.id) return;
-setFollowedArtistIds((prev) => {
-      const exists = prev.includes(artist.id);
-      showToast(exists ? `Unfollowed ${artist.name} on this device` : `Following ${artist.name} on this device`);
-      return exists ? prev.filter((id) => id !== artist.id) : [artist.id, ...prev];
-    });
-  };
-
-  const handleToggleSaveEpisode = (episode) => {
-    if (!episode?.id) return;
-setSavedEpisodes((prev) => {
-      const exists = prev.some((e) => e.id === episode.id);
-      showToast(exists ? 'Removed from Your Episodes on this device' : 'Saved to Your Episodes on this device');
-      return exists ? prev.filter((e) => e.id !== episode.id) : [episode, ...prev];
-    });
-  };
+  const handleToggleSaveEpisode = useCallback(
+    (episode) => {
+      if (!episode?.id) return;
+      setSavedEpisodes((prev) => {
+        const exists = prev.some((e) => e.id === episode.id);
+        showToast(exists ? 'Removed from Your Episodes on this device' : 'Saved to Your Episodes on this device');
+        return exists ? prev.filter((e) => e.id !== episode.id) : [episode, ...prev];
+      });
+    },
+    [showToast]
+  );
 
   const handleCyclePlaybackRate = () => {
     const rates = [1, 1.25, 1.5, 2];
@@ -1718,7 +1831,7 @@ setSavedEpisodes((prev) => {
     });
   };
 
-  const handleResetLocalCache = () => {
+  const handleResetLocalCache = useCallback(() => {
     setSearchHistory([]);
     setRecentlyPlayed([]);
     setEpisodeProgress({});
@@ -1728,28 +1841,31 @@ setSavedEpisodes((prev) => {
       localStorage.removeItem(STORAGE_KEYS.EPISODE_PROGRESS);
     } catch {}
     showToast('Local cache cleared');
-  };
+  }, [showToast]);
 
-  const handleDeletePlaylist = (playlistId) => {
-    const previousPlaylists = playlists;
-    const removed = playlists.find((pl) => pl.id === playlistId);
-    setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
-    showToast(removed ? `Deleted "${removed.name}"` : 'Playlist deleted');
+  const handleDeletePlaylist = useCallback(
+    (playlistId) => {
+      const previousPlaylists = playlists;
+      const removed = playlists.find((pl) => pl.id === playlistId);
+      setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
+      showToast(removed ? `Deleted "${removed.name}"` : 'Playlist deleted');
 
-    if (user?.id) {
-      setSyncStatus('syncing');
-      deleteCloudPlaylist(user.id, playlistId)
-        .then(() => {
-          setSyncStatus('synced');
-          setSyncError(null);
-        })
-        .catch((err) => {
-          setPlaylists(previousPlaylists);
-          setSyncStatus('error');
-          setSyncError(formatSyncError(err));
-        });
-    }
-  };
+      if (user?.id) {
+        setSyncStatus('syncing');
+        deleteCloudPlaylist(user.id, playlistId)
+          .then(() => {
+            setSyncStatus('synced');
+            setSyncError(null);
+          })
+          .catch((err) => {
+            setPlaylists(previousPlaylists);
+            setSyncStatus('error');
+            setSyncError(formatSyncError(err));
+          });
+      }
+    },
+    [playlists, showToast, user]
+  );
 
   const handleNavigate = useCallback(
     (view) => {
@@ -1803,11 +1919,11 @@ setSavedEpisodes((prev) => {
     });
   }, [playerMode]);
 
-  const handleCycleRepeat = () => {
+  const handleCycleRepeat = useCallback(() => {
     setRepeatMode((prev) =>
       prev === 'off' ? 'all' : prev === 'all' ? 'one' : 'off'
     );
-  };
+  }, []);
 
   const handleOnboardingComplete = (prefs) => {
     setOnboardingOpen(false);
@@ -2019,32 +2135,29 @@ return (
 
       {/* Main 3-Column Shell: Collapsible Sidebar + Center View + Right Now Playing Panel */}
       <div className="flex flex-1 min-h-0 pb-[136px] md:pb-[90px]">
-        <Sidebar
+        <MemoSidebar
           activeView={activeView}
           onNavigate={handleNavigate}
           playlists={playlists}
           likedCount={likedIds.length}
           savedEpisodesCount={savedEpisodes.length}
-          onCreatePlaylist={() => setPlaylistModalOpen(true)}
+          onCreatePlaylist={openPlaylistModal}
           mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
+          onCloseMobile={closeMobileMenu}
           isCollapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          onToggleCollapse={toggleSidebarCollapse}
         />
 
         {/* Center Content Panel */}
         <main className="flex-1 min-w-0 md:p-2 h-full flex flex-col">
           <div className="flex-1 bg-[#121212] md:rounded-md md:border md:border-[#7C7C7C]/20 overflow-y-auto flex flex-col">
-            <TopBar
+            <MemoTopBar
               searchQuery={searchQuery}
               searchInputRef={searchInputRef}
               onSearchChange={setSearchQuery}
               onSubmitSearch={saveSearchQuery}
               searchHistory={searchHistory}
-              onSelectSearchHistory={(q) => {
-                setSearchQuery(q);
-                saveSearchQuery(q);
-              }}
+              onSelectSearchHistory={handleSelectSearchHistory}
               onRemoveSearchHistory={removeSearchHistoryItem}
               onClearSearchHistory={clearSearchHistory}
               activeView={activeView}
@@ -2053,17 +2166,17 @@ return (
               canGoForward={canGoForward}
               onGoBack={handleGoBack}
               onGoForward={handleGoForward}
-              onOpenMobileMenu={() => setMobileMenuOpen(true)}
-              onCreatePlaylist={() => setPlaylistModalOpen(true)}
+              onOpenMobileMenu={openMobileMenu}
+              onCreatePlaylist={openPlaylistModal}
               user={user}
               syncStatus={syncStatus}
               syncError={syncError}
-              onOpenAuth={() => setAuthModalOpen(true)}
+              onOpenAuth={openAuthModal}
               onSignOut={handleSignOut}
-              onOpenQueue={() => setPlayerMode('fullscreen')}
-              onOpenEqualizer={() => setEqualizerOpen(true)}
-               onOpenNowPlaying={() => setPlayerMode('fullscreen')}
-              onOpenShare={() => openShareSheet('track', currentSong)}
+              onOpenQueue={openQueue}
+              onOpenEqualizer={openEqualizer}
+               onOpenNowPlaying={openNowPlaying}
+              onOpenShare={openTrackShare}
               queueLength={queue.length}
               sleepTimerActive={!!sleepTimer}
             />
@@ -2117,7 +2230,7 @@ return (
               {activeView.type === 'notfound' ? (
                 <NotFound onNavigate={handleNavigate} />
               ) : (
-                <MainContent
+                <MemoMainContent
                   trendingSongs={trendingSongs}
                   popularArtists={popularArtists}
                   popularPodcasts={popularPodcasts}
@@ -2133,10 +2246,11 @@ return (
                   podcastDetail={podcastDetail}
                   podcastLoading={podcastLoading}
                   podcastError={podcastError}
-                  onRetryPodcast={() => loadPodcastShow(activeView.id)}
+                  onRetryPodcast={handleRetryPodcast}
                   trackMap={trackMap}
                   playlists={playlists}
                   likedIds={likedIds}
+                  likedSet={likedSet}
                   followedArtistIds={followedArtistIds}
                   savedEpisodes={savedEpisodes}
                   episodeProgress={episodeProgress}
@@ -2149,15 +2263,11 @@ return (
                   syncStatus={syncStatus}
                   audioQuality={prefs.audioQuality}
                   playbackRate={prefs.playbackRate || 1}
-                  onAudioQualityChange={(q) =>
-                    setPrefs((prev) => ({ ...prev, audioQuality: q }))
-                  }
-                  onPlaybackRateChange={(rate) =>
-                    setPrefs((prev) => ({ ...prev, playbackRate: rate }))
-                  }
-                  onOpenAuth={() => setAuthModalOpen(true)}
+                  onAudioQualityChange={handleAudioQualityChange}
+                  onPlaybackRateChange={handlePlaybackRateChange}
+                  onOpenAuth={openAuthModal}
                   onSignOut={handleSignOut}
-                  onOpenEqualizer={() => setEqualizerOpen(true)}
+                  onOpenEqualizer={openEqualizer}
                   onResetLocalCache={handleResetLocalCache}
                   onNavigate={handleNavigate}
                   onGoBack={handleGoBack}
@@ -2172,11 +2282,8 @@ return (
                   onUpdatePlaylist={handleUpdatePlaylist}
                   onReorderPlaylistTrack={handleReorderPlaylistTrack}
                   onDeletePlaylist={handleDeletePlaylist}
-                  onCreatePlaylist={() => setPlaylistModalOpen(true)}
-                  onSelectGenreSearch={(genre) => {
-                    setSearchQuery(genre);
-                    saveSearchQuery(genre);
-                  }}
+                  onCreatePlaylist={openPlaylistModal}
+                  onSelectGenreSearch={handleSelectGenreSearch}
                   onAddToQueue={handleAddToQueue}
                   onPlayNext={handlePlayNext}
                 />
@@ -2184,18 +2291,18 @@ return (
             </div>
 
             {/* Footer inside scrollable pane so it is reachable above PlayerBar */}
-            <Footer onNavigate={handleNavigate} />
+            <MemoFooter onNavigate={handleNavigate} />
           </div>
         </main>
 
         {/* Right Now Playing Sidebar Panel (Desktop) */}
-        <NowPlayingPanel
+        <MemoNowPlayingPanel
           isOpen={nowPlayingPanelOpen}
-          onClose={() => setNowPlayingPanelOpen(false)}
+          onClose={closeNowPlayingPanel}
           currentSong={currentSong}
           nextSong={queue.length > 1 ? queue[(currentIndex + 1) % queue.length] : null}
           isPlaying={isPlaying}
-          isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
+          isLiked={currentSong ? likedSet.has(currentSong.id) : false}
           artistInfo={
             currentSong
               ? popularArtists.find((a) => a.id === currentSong.artistId) || null
@@ -2203,12 +2310,10 @@ return (
           }
           onTogglePlay={handleTogglePlay}
           onToggleLike={handleToggleLike}
-          onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-          onPlaySong={(s) => handlePlaySong(s)}
-          onOpenQueue={() => setPlayerMode('fullscreen')}
-          onOpenLyrics={() => {
-            setLyricsOpen(true);
-          }}
+          onSelectArtist={handleSelectArtist}
+          onPlaySong={handlePlaySongFromPanel}
+          onOpenQueue={openQueue}
+          onOpenLyrics={openLyrics}
         />
       </div>
 
@@ -2286,7 +2391,7 @@ return (
       )}
 
       {/* Fixed Bottom Player Bar */}
-      <PlayerBar
+      <MemoPlayerBar
         currentSong={currentSong}
         isPlaying={isPlaying}
         isLoadingAudio={isLoadingAudio}
@@ -2298,7 +2403,7 @@ return (
         isShuffle={isShuffle}
         repeatMode={repeatMode}
         playbackRate={prefs.playbackRate || 1}
-        isLiked={currentSong ? likedIds.includes(currentSong.id) : false}
+        isLiked={currentSong ? likedSet.has(currentSong.id) : false}
         onTogglePlay={handleTogglePlay}
         onPrev={handlePrev}
         onNext={handleNext}
@@ -2306,22 +2411,20 @@ return (
         onSkipBy={handleSkipBy}
         onCyclePlaybackRate={handleCyclePlaybackRate}
         onVolumeChange={handleVolumeChange}
-        onToggleMute={() => setIsMuted((m) => !m)}
-        onToggleShuffle={() => setIsShuffle((s) => !s)}
+        onToggleMute={toggleMute}
+        onToggleShuffle={toggleShuffle}
         onCycleRepeat={handleCycleRepeat}
         onToggleLike={handleToggleLike}
-        onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-        onOpenQueue={() => setPlayerMode('fullscreen')}
-        onOpenEqualizer={() => setEqualizerOpen(true)}
-         onOpenNowPlaying={() => setPlayerMode('fullscreen')}
-        onToggleNowPlayingPanel={() => setNowPlayingPanelOpen((v) => !v)}
+        onSelectArtist={handleSelectArtist}
+        onOpenQueue={openQueue}
+        onOpenEqualizer={openEqualizer}
+         onOpenNowPlaying={openNowPlaying}
+        onToggleNowPlayingPanel={toggleNowPlayingPanel}
         nowPlayingPanelOpen={nowPlayingPanelOpen}
-        onToggleLyrics={() => {
-          setLyricsOpen((v) => !v);
-        }}
+        onToggleLyrics={toggleLyrics}
         lyricsOpen={lyricsOpen}
-        onOpenShare={() => openShareSheet('track', currentSong)}
-        onOpenSleepTimer={() => setPlayerMode('fullscreen')}
+        onOpenShare={openTrackShare}
+        onOpenSleepTimer={openSleepTimer}
         queueLength={queue.length}
         sleepTimerActive={!!sleepTimer}
         sleepTimerRemaining={sleepTimerRemaining}
