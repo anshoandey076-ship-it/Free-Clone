@@ -31,6 +31,7 @@ function formatSleepTime(seconds) {
 
 export default function NowPlayingFullscreen({
   isOpen,
+  isCollapsing = false,
   currentSong,
   isPlaying,
   isLoadingAudio,
@@ -136,7 +137,9 @@ export default function NowPlayingFullscreen({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0a0a0a] flex flex-col animate-fullscreen-enter"
+      className={`fixed inset-0 z-50 bg-[#0a0a0a] flex flex-col overflow-hidden ${
+        isCollapsing ? 'animate-fullscreen-to-island' : 'animate-fullscreen-enter'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label="Now Playing"

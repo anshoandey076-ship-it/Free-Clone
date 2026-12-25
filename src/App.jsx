@@ -262,10 +262,21 @@ const [syncError, setSyncError] = useState(null);
   }, []);
   const triggerIslandMorph = useCallback(() => {
     if (playerModeRef.current !== 'fullscreen') return;
-    setPlayerMode('island');
-    setIsMorphing(true);
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      setPlayerMode('island');
+      setIsMorphing(false);
+      return;
+    }
     if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
-    morphTimeoutRef.current = window.setTimeout(() => setIsMorphing(false), 420);
+    setIsMorphing(true);
+    morphTimeoutRef.current = window.setTimeout(() => {
+      setPlayerMode('island');
+      setIsMorphing(false);
+      morphTimeoutRef.current = null;
+    }, 320);
   }, []);
   const [nowPlayingPanelOpen, setNowPlayingPanelOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -2700,14 +2711,22 @@ return (
         </LazySuspense>
       )}
 
-      {playerMode === 'island' && currentSong && (
+      {(playerMode === 'island' || isMorphing) && currentSong && (
         <LazySuspense fallback={null}>
           <DynamicIsland
             currentSong={currentSong}
             isPlaying={isPlaying}
             onTogglePlay={handleTogglePlay}
-            onExpand={() => setPlayerMode('fullscreen')}
-            onClose={() => setPlayerMode('hidden')}
+            onExpand={() => {
+              if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+              setIsMorphing(false);
+              setPlayerMode('fullscreen');
+            }}
+            onClose={() => {
+              if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+              setIsMorphing(false);
+              setPlayerMode('hidden');
+            }}
           />
         </LazySuspense>
       )}
@@ -2716,7 +2735,12 @@ return (
         <LazySuspense fallback={<LazyChunkSpinner />}>
           <NowPlayingFullscreen
             isOpen={playerMode === 'fullscreen'}
-            onClose={() => setPlayerMode('hidden')}
+            isCollapsing={isMorphing}
+            onClose={() => {
+              if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+              setIsMorphing(false);
+              setPlayerMode('hidden');
+            }}
             onCollapse={triggerIslandMorph}
             currentSong={currentSong}
             isPlaying={isPlaying}

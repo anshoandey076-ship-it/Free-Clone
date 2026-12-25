@@ -257,6 +257,32 @@
     will-change: transform, opacity;
   }
 
+  /* Morph fullscreen player upward into the top-center Dynamic Island pill */
+  @keyframes fullscreen-to-island {
+    0% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      border-radius: 0px;
+    }
+    65% {
+      opacity: 0.72;
+      transform: scale(0.32, 0.14) translateY(-10px);
+      border-radius: 40px;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.16, 0.06) translateY(-20px);
+      border-radius: 9999px;
+    }
+  }
+
+  .animate-fullscreen-to-island {
+    transform-origin: 50% 24px;
+    animation: fullscreen-to-island 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+
   /* Equalizer animation */
   @keyframes eq-bar {
     0%, 100% { transform: scaleY(0.25); }
@@ -1581,11 +1607,13 @@
       animation: none !important;
     }
     .animate-island-enter,
-    .animate-fullscreen-enter {
+    .animate-fullscreen-enter,
+    .animate-fullscreen-to-island {
       animation: none !important;
       transform: translateX(-50%) !important;
     }
-    .animate-fullscreen-enter {
+    .animate-fullscreen-enter,
+    .animate-fullscreen-to-island {
       transform: none !important;
     }
   }
