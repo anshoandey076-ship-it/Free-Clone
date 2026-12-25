@@ -1293,6 +1293,7 @@
 
   .auth-mascot__eye {
     transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+    transform-box: fill-box;
     transform-origin: center;
   }
 
@@ -1303,8 +1304,9 @@
 
   .auth-mascot__paw {
     opacity: 1;
-    transform: translateY(34px) scale(0.92);
+    transform: translateY(42px) scale(0.92);
     transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 180ms ease;
+    transform-box: fill-box;
     transform-origin: center;
   }
 
@@ -1313,14 +1315,14 @@
     transform: translateY(0) scale(1);
   }
 
-  .auth-mascot.is-typing.is-revealed .auth-mascot__paw--left {
+  .auth-mascot.is-revealed .auth-mascot__paw--left {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 
-  .auth-mascot.is-typing.is-revealed .auth-mascot__paw--right {
+  .auth-mascot.is-revealed .auth-mascot__paw--right {
     opacity: 1;
-    transform: translate(8px, 28px) rotate(16deg) scale(0.94);
+    transform: translate(6px, 32px) rotate(14deg) scale(0.94);
   }
 
   .auth-mascot.is-revealed .auth-mascot__eye--right {

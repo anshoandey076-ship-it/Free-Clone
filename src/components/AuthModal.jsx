@@ -733,7 +733,7 @@ export default function AuthModal({
             </button>
           </div>
           <div className="flex flex-col items-center text-center">
-            <Mascot typing={passwordFocused} revealed={revealed} />
+            <Mascot typing={passwordFocused || (revealed && password.length > 0)} revealed={revealed} />
             <h2
               id={`${FORM_ID}-title`}
               className="text-xl font-semibold text-white leading-7 mt-2 text-balance"
