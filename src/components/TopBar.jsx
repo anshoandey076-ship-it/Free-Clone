@@ -75,7 +75,7 @@ export default function TopBar({
     historyOpen && !searchQuery.trim() && searchHistory.length > 0;
 
   return (
-    <header className="sticky top-0 z-20 bg-[#121212]/90 backdrop-blur-md border-b border-white/[0.07] px-3 sm:px-6 py-2.5">
+    <header className="sticky top-0 z-20 bg-[#121212]/80 backdrop-blur-xl border-b border-white/[0.06] shadow-[0_4px_24px_rgba(0,0,0,0.28)] px-3 sm:px-6 py-2.5">
       <div className="flex items-center gap-2.5 sm:gap-3">
         {/* Mobile Sidebar Toggle + Clickable Mobile Logo */}
         <button
@@ -98,44 +98,49 @@ export default function TopBar({
         </button>
 
         {/* Desktop Back / Forward Navigation History */}
-        <div className="hidden md:flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onGoBack}
-            disabled={!canGoBack}
-            aria-label="Go back"
-            title={canGoBack ? 'Back' : 'No previous page in history'}
-            data-disabled-reason={!canGoBack ? 'No previous page in history' : undefined}
-            className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
-              canGoBack
-                ? 'bg-[#242424] hover:bg-[#2c2c2c] border-white/15 text-white cursor-pointer'
-                : 'bg-[#1C1C1C] border-white/10 text-[#949494] cursor-not-allowed'
-            } btn-lift btn-press btn-focus`}
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onGoForward}
-            disabled={!canGoForward}
-            aria-label="Go forward"
-            title={canGoForward ? 'Forward' : 'No next page in history'}
-            data-disabled-reason={!canGoForward ? 'No next page in history' : undefined}
-            className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
-              canGoForward
-                ? 'bg-[#242424] hover:bg-[#2c2c2c] border-white/15 text-white cursor-pointer'
-                : 'bg-[#1C1C1C] border-white/10 text-[#949494] cursor-not-allowed'
-            } btn-lift btn-press btn-focus`}
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+        <div className="hidden md:flex items-center gap-2 shrink-0">
+          <div className="inline-flex items-center rounded-full bg-white/[0.04] border border-white/[0.08] p-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+            <button
+              type="button"
+              onClick={onGoBack}
+              disabled={!canGoBack}
+              aria-label="Go back"
+              title={canGoBack ? 'Back' : 'No previous page in history'}
+              data-disabled-reason={!canGoBack ? 'No previous page in history' : undefined}
+              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                canGoBack
+                  ? 'text-white hover:bg-white/[0.1] cursor-pointer'
+                  : 'text-[#666666] cursor-not-allowed'
+              } btn-lift btn-press btn-focus`}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="w-px h-3.5 bg-white/[0.08]" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={onGoForward}
+              disabled={!canGoForward}
+              aria-label="Go forward"
+              title={canGoForward ? 'Forward' : 'No next page in history'}
+              data-disabled-reason={!canGoForward ? 'No next page in history' : undefined}
+              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                canGoForward
+                  ? 'text-white hover:bg-white/[0.1] cursor-pointer'
+                  : 'text-[#666666] cursor-not-allowed'
+              } btn-lift btn-press btn-focus`}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => onNavigate({ type: 'home' })}
             aria-label="Home"
             title="Home"
-            className={`w-9 h-9 rounded-full flex items-center justify-center bg-[#242424] hover:bg-[#2c2c2c] border border-white/10 ml-1 transition-colors cursor-pointer ${
-              activeView.type === 'home' ? 'text-[#1ED760]' : 'text-white'
+            className={`w-[38px] h-[38px] rounded-full flex items-center justify-center border transition-all duration-200 cursor-pointer ${
+              activeView.type === 'home'
+                ? 'bg-[#1ED760]/12 border-[#1ED760]/35 text-[#1ED760] shadow-[0_0_16px_rgba(30,215,96,0.12)]'
+                : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-[#B3B3B3] hover:text-white'
             } btn-lift btn-press btn-focus`}
           >
             <Home className="w-4 h-4" />
@@ -158,7 +163,12 @@ export default function TopBar({
               }
             }}
           >
-            <Search className="w-4 h-4 text-[#B3B3B3] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <Search
+              className={`w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-200 ${
+                searchFocused ? 'text-[#1ED760]' : 'text-[#9A9A9A]'
+              }`}
+              aria-hidden="true"
+            />
             <input
               ref={searchInputRef}
               type="search"
@@ -175,7 +185,7 @@ export default function TopBar({
               }}
               placeholder="Search songs, artists, podcasts"
               aria-label="Search songs, artists, or podcasts"
-              className="input h-[40px] sm:h-[44px] pl-10 pr-11 text-body-md"
+              className="input h-[38px] sm:h-[40px] pl-10 pr-11 text-sm !bg-[#1A1A1A]/90 hover:!bg-[#202020] focus:!bg-[#222222] !border-white/[0.08] hover:!border-white/[0.16] focus:!border-[#1ED760]/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_2px_10px_rgba(0,0,0,0.22)] focus:shadow-[0_0_0_3px_rgba(30,215,96,0.14),0_6px_20px_rgba(0,0,0,0.3)] transition-all duration-200"
             />
             {searchQuery ? (
               <button
@@ -190,7 +200,7 @@ export default function TopBar({
                 <X className="w-4 h-4" />
               </button>
             ) : (
-              <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold text-[#8E8E8E] bg-white/[0.06] border border-white/10 rounded absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+              <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold text-[#9A9A9A] bg-white/[0.05] border border-white/[0.1] rounded-md absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                 /
               </kbd>
             )}
@@ -261,7 +271,7 @@ export default function TopBar({
             onClick={() => onNavigate({ type: 'account' })}
             aria-label="Settings and account"
             title="Settings"
-            className="hidden sm:inline-flex icon-button btn-lift btn-press btn-focus"
+            className="hidden sm:inline-flex w-[38px] h-[38px] rounded-full items-center justify-center bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-[#B3B3B3] hover:text-white transition-colors cursor-pointer btn-lift btn-press btn-focus"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -270,7 +280,7 @@ export default function TopBar({
             type="button"
             onClick={onCreatePlaylist}
             title="Create New Playlist"
-            className="hidden xl:inline-flex btn-secondary h-[40px] px-4 text-xs btn-lift btn-press btn-focus"
+            className="hidden xl:inline-flex items-center gap-1.5 h-[38px] px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] hover:border-white/[0.2] text-xs font-semibold text-white whitespace-nowrap transition-all cursor-pointer btn-lift btn-press btn-focus"
           >
             <Plus className="w-3.5 h-3.5 text-[#1ED760]" />
             <span>New playlist</span>
@@ -385,7 +395,7 @@ export default function TopBar({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="btn-primary h-[38px] sm:h-[40px] px-4 sm:px-5 text-xs sm:text-label-md btn-lift btn-press btn-focus"
+              className="h-[38px] px-4 sm:px-5 rounded-full bg-white hover:bg-[#F2F2F2] text-[#000000] text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap shadow-[0_2px_14px_rgba(255,255,255,0.14)] transition-colors cursor-pointer btn-lift btn-press btn-focus"
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>Sign in</span>
