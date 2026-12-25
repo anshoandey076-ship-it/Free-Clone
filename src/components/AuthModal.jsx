@@ -922,6 +922,18 @@ export default function AuthModal({
                 type="button"
                 onClick={resend}
                 disabled={cooldown > 0 || otpSubmitting}
+                data-disabled-reason={
+                  otpSubmitting
+                    ? 'Sending verification code…'
+                    : cooldown > 0
+                      ? `Wait ${cooldown}s before requesting a new code`
+                      : undefined
+                }
+                title={
+                  cooldown > 0
+                    ? `Wait ${cooldown}s before requesting a new code`
+                    : 'Resend verification code'
+                }
                 className="font-semibold text-[#1ED760] hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}

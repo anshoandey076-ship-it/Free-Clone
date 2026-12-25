@@ -262,6 +262,8 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
             <button
               onClick={handleBack}
               disabled={step === 0}
+              data-disabled-reason={step === 0 ? 'You are on the first step' : undefined}
+              title={step === 0 ? 'You are on the first step' : 'Previous step'}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors btn-lift btn-press btn-focus"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -277,17 +279,26 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
                   Skip
                 </button>
               )}
-              <button
-                onClick={handleNext}
-                disabled={
-                  (step === 1 && !selectedLanguage) ||
-                  (step === 2 && selectedMoods.length < 3)
-                }
-                className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1ED760] text-black font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-colors btn-lift btn-press btn-focus"
-              >
-                {step === steps.length - 1 ? 'Get Started' : 'Continue'}
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {(() => {
+                const nextDisabledReason =
+                  step === 1 && !selectedLanguage
+                    ? 'Select a language to continue'
+                    : step === 2 && selectedMoods.length < 3
+                    ? `Pick ${3 - selectedMoods.length} more mood${3 - selectedMoods.length === 1 ? '' : 's'} to continue`
+                    : undefined;
+                return (
+                  <button
+                    onClick={handleNext}
+                    disabled={Boolean(nextDisabledReason)}
+                    data-disabled-reason={nextDisabledReason}
+                    title={nextDisabledReason || (step === steps.length - 1 ? 'Finish setup' : 'Next step')}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1ED760] text-black font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-colors btn-lift btn-press btn-focus"
+                  >
+                    {step === steps.length - 1 ? 'Get Started' : 'Continue'}
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>

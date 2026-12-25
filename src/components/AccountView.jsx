@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ThemeSelector } from './ThemeProvider';
 import HoldConfirm from './HoldConfirm';
+import { useButtonFeedback } from '../lib/useButtonFeedback';
 
 const SHORTCUTS = [
   { key: 'Space', desc: 'Play or pause current track / episode' },
@@ -36,6 +37,7 @@ export default function AccountView({
   onResetLocalCache,
   onBack,
 }) {
+  const signOutFeedback = useButtonFeedback(900);
   const displayUsername =
     user?.user_metadata?.username ||
     user?.user_metadata?.full_name ||
@@ -98,7 +100,9 @@ export default function AccountView({
           {user ? (
             <button
               type="button"
-              onClick={onSignOut}
+              onClick={() => signOutFeedback.run(() => onSignOut?.())}
+              data-loading={signOutFeedback.isLoading || undefined}
+              data-success={signOutFeedback.isSuccess || undefined}
               className="btn-secondary h-[40px] px-5 btn-lift btn-press btn-focus"
             >
               <LogOut className="w-4 h-4 text-[#FF4D4D]" />

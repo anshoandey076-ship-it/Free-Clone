@@ -240,6 +240,7 @@ export default function ShareSheet({
             <button
               type="button"
               onClick={copyToClipboard}
+              data-success={copied || undefined}
               className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                 copied
                   ? 'bg-[#1ED760]/15 border-[#1ED760] text-[#1ED760]'
@@ -280,6 +281,7 @@ export default function ShareSheet({
                 <p className="text-sm text-[#B3B3B3]">Scan to open in VibeStream</p>
                 <button
                   onClick={copyToClipboard}
+                  data-success={copied || undefined}
                   className="mt-4 w-full px-4 py-2 rounded-xl bg-[#1ED760] hover:bg-[#1ED760] text-black font-bold btn-lift btn-press btn-focus"
                 >
                   Copy Link

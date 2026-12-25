@@ -284,6 +284,9 @@ export default function NowPlayingFullscreen({
             <button
               onClick={onTogglePlay}
               disabled={isLoadingAudio}
+              data-loading={isLoadingAudio || undefined}
+              data-disabled-reason={isLoadingAudio ? 'Loading audio stream…' : undefined}
+              title={isLoadingAudio ? 'Loading audio stream…' : isPlaying ? 'Pause (Space)' : 'Play (Space)'}
               className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-xl hover:scale-105 transition-transform disabled:opacity-50 cursor-pointer btn-lift btn-press btn-focus"
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >

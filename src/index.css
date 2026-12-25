@@ -109,6 +109,26 @@
     max-width: 100%;
   }
 
+  /* Universal 7-state baseline for every interactive <button> */
+  :where(button) {
+    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, opacity 0.15s ease;
+  }
+  :where(button:not(:disabled):not([aria-disabled="true"])) {
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :where(button:not(:disabled):not([aria-disabled="true"]):not(.no-btn-motion)):hover {
+      transform: translateY(-1px);
+    }
+  }
+  :where(button:not(:disabled):not([aria-disabled="true"]):not(.no-btn-motion)):active {
+    transform: scale(0.96);
+  }
+  :where(button):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.45), 0 0 0 1px rgba(30, 215, 96, 0.9);
+  }
+
   /* Mobile/touch-friendly tap targets scoped to primary controls so inline links & compact chips never distort */
   @media (pointer: coarse) {
     .icon-button,
@@ -327,60 +347,42 @@
 /* ---- DESIGN.md component utilities (layered so Tailwind utilities like hidden / md:hidden / pl-10 win) ---- */
 @layer components {
   /* ===== Button States (Part A) =====
-     Applied universally to every <button> and [role="button"] so no control is missed.
      All transforms are lift/press only; colors unchanged per design rules.
      Durations 150–400ms, transform/opacity only. */
 
-  /* 1. Default: clickable cursor + smooth transform/shadow/color transition */
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
-  }
-
-  button:not(.btn-no-motion),
-  [role="button"]:not(.btn-no-motion),
-  .btn-lift {
-    transition:
-      transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 0.15s ease,
-      color 0.15s ease,
-      background-color 0.15s ease,
-      border-color 0.15s ease,
-      opacity 0.15s ease;
-  }
-
+  /* 1. Default: already clickable (existing bg/cursor). */
   /* 2. Hover: small lift (fine pointer only so touch taps never stick) */
+  .btn-lift {
+    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
+  }
   @media (hover: hover) and (pointer: fine) {
-    button:not(:disabled):not(.btn-no-motion):hover,
-    [role="button"]:not([aria-disabled="true"]):not(.btn-no-motion):hover,
     .btn-lift:hover:not(:disabled) {
       transform: translateY(-1px);
     }
   }
 
   /* 3. Pressed: slight shrink on click */
-  button:not(:disabled):not(.btn-no-motion):active,
-  [role="button"]:not([aria-disabled="true"]):not(.btn-no-motion):active,
   .btn-press:active:not(:disabled) {
     transform: scale(0.96);
   }
 
   /* 4. Focus: clear ring for keyboard users */
-  button:focus-visible,
-  [role="button"]:focus-visible,
   .btn-focus:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.45), 0 0 0 1px rgba(30, 215, 96, 0.9);
   }
 
   /* 5. Loading: spinner, keeps same width, hides label */
-  .btn-loading {
+  .btn-loading,
+  button[data-loading="true"] {
     position: relative;
     overflow: hidden;
     color: transparent !important;
+    cursor: wait !important;
     pointer-events: none;
   }
-  .btn-loading::after {
+  .btn-loading::after,
+  button[data-loading="true"]::after {
     content: "";
     position: absolute;
     inset: 50%;
@@ -396,28 +398,56 @@
     to { transform: rotate(360deg); }
   }
 
-  /* 6. Disabled: grey + not-allowed, no lift/press */
+  /* 6. Disabled: readable state + why-locked tooltip (keep pointer events so hover/title works) */
   button:disabled,
   .btn-disabled {
     opacity: 0.55 !important;
     cursor: not-allowed !important;
     transform: none !important;
-    pointer-events: none;
   }
   button:disabled:hover,
   .btn-disabled:hover {
     transform: none !important;
     box-shadow: none !important;
   }
+  :where(button[data-disabled-reason]:disabled) {
+    position: relative;
+  }
+  button[data-disabled-reason]:disabled:hover::after,
+  button[data-disabled-reason]:disabled:focus-visible::after {
+    content: attr(data-disabled-reason);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    width: max-content;
+    max-width: 220px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #1c1c1c;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: normal;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
 
-  /* 7. Success: checkmark confirms action where clicked without text collision */
-  .btn-success {
+  /* 7. Success: checkmark confirms action where clicked without text collision or width jump */
+  .btn-success,
+  button[data-success="true"] {
     position: relative;
     color: transparent !important;
     background-color: #1ED760 !important;
+    border-color: #1ED760 !important;
     pointer-events: none;
   }
-  .btn-success::after {
+  .btn-success::after,
+  button[data-success="true"]::after {
     content: "✓";
     position: absolute;
     inset: 0;
@@ -438,20 +468,15 @@
 
   /* Reduced motion: cancel button motion transforms & loading/spin animations */
   @media (prefers-reduced-motion: reduce) {
-    button:not(:disabled):hover,
-    [role="button"]:not([aria-disabled="true"]):hover,
-    .btn-lift:hover:not(:disabled) {
-      transform: none !important;
-    }
-    button:not(:disabled):active,
-    [role="button"]:not([aria-disabled="true"]):active,
-    .btn-press:active:not(:disabled) {
-      transform: none !important;
-    }
-    .btn-loading::after { animation: none !important; }
-    .btn-success::after { animation: none !important; }
-    button:focus-visible,
-    [role="button"]:focus-visible {
+    :where(button:not(:disabled)):hover,
+    .btn-lift:hover:not(:disabled) { transform: none !important; }
+    :where(button:not(:disabled)):active,
+    .btn-press:active:not(:disabled) { transform: none !important; }
+    .btn-loading::after,
+    button[data-loading="true"]::after { animation: none !important; }
+    .btn-success::after,
+    button[data-success="true"]::after { animation: none !important; }
+    button:focus-visible {
       box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.45) !important;
     }
   }

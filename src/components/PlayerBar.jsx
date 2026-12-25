@@ -205,6 +205,8 @@ export default function PlayerBar({
               type="button"
               onClick={onPrev}
               disabled={!currentSong}
+              data-disabled-reason={!currentSong ? 'Select a track to enable playback' : undefined}
+              title={!currentSong ? 'Select a track to enable playback' : 'Previous track'}
               aria-label="Previous track"
               className="p-1.5 text-[#B3B3B3] hover:text-white disabled:opacity-40 transition-colors cursor-pointer btn-lift btn-press btn-focus"
             >
@@ -215,6 +217,9 @@ export default function PlayerBar({
               type="button"
               onClick={onTogglePlay}
               disabled={!currentSong}
+              data-loading={isLoadingAudio || undefined}
+              data-disabled-reason={!currentSong ? 'Select a track to play' : undefined}
+              title={!currentSong ? 'Select a track to play' : isPlaying ? 'Pause (Space)' : 'Play (Space)'}
               aria-label={isPlaying ? 'Pause' : 'Play'}
               className="w-9 h-9 rounded-full bg-[#FFFFFF] hover:scale-105 text-[#000000] disabled:opacity-50 flex items-center justify-center transition-transform cursor-pointer disabled:cursor-not-allowed btn-lift toggle-squash btn-focus"
             >
@@ -231,6 +236,8 @@ export default function PlayerBar({
               type="button"
               onClick={onNext}
               disabled={!currentSong}
+              data-disabled-reason={!currentSong ? 'Select a track to enable playback' : undefined}
+              title={!currentSong ? 'Select a track to enable playback' : 'Next track'}
               aria-label="Next track"
               className="p-1.5 text-[#B3B3B3] hover:text-white disabled:opacity-40 transition-colors cursor-pointer btn-lift btn-press btn-focus"
             >
@@ -404,8 +411,9 @@ export default function PlayerBar({
             type="button"
             onClick={() => currentSong && onOpenNowPlaying?.()}
             disabled={!currentSong}
+            data-disabled-reason={!currentSong ? 'Play a track to open full-screen view' : undefined}
             aria-label="Full-screen player"
-            title="Full-screen player (F)"
+            title={!currentSong ? 'Play a track to open full-screen view' : 'Full-screen player (F)'}
             className="hidden md:flex p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-not-allowed btn-lift btn-press btn-focus"
           >
             <Maximize2 className="w-4 h-4" />
@@ -580,6 +588,8 @@ export default function PlayerBar({
             type="button"
             onClick={onPrev}
             disabled={!currentSong}
+            data-disabled-reason={!currentSong ? 'Select a track to enable playback' : undefined}
+            title={!currentSong ? 'Select a track to enable playback' : 'Previous song'}
             aria-label="Previous song"
             className="w-10 h-10 flex items-center justify-center rounded-full text-[#B3B3B3] hover:text-white disabled:opacity-40 btn-lift btn-press btn-focus"
           >
@@ -590,6 +600,9 @@ export default function PlayerBar({
             type="button"
             onClick={onTogglePlay}
             disabled={!currentSong}
+            data-loading={isLoadingAudio || undefined}
+            data-disabled-reason={!currentSong ? 'Select a track to play' : undefined}
+            title={!currentSong ? 'Select a track to play' : isPlaying ? 'Pause' : 'Play'}
             aria-label={isPlaying ? 'Pause' : 'Play'}
             className="w-11 h-11 rounded-full bg-[#FFFFFF] text-[#000000] flex items-center justify-center disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed btn-lift btn-press btn-focus"
           >
@@ -606,6 +619,8 @@ export default function PlayerBar({
             type="button"
             onClick={onNext}
             disabled={!currentSong}
+            data-disabled-reason={!currentSong ? 'Select a track to enable playback' : undefined}
+            title={!currentSong ? 'Select a track to enable playback' : 'Next song'}
             aria-label="Next song"
             className="w-10 h-10 flex items-center justify-center rounded-full text-[#B3B3B3] hover:text-white disabled:opacity-40 btn-lift btn-press btn-focus"
           >

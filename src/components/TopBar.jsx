@@ -104,7 +104,8 @@ export default function TopBar({
             onClick={onGoBack}
             disabled={!canGoBack}
             aria-label="Go back"
-            title="Back"
+            title={canGoBack ? 'Back' : 'No previous page in history'}
+            data-disabled-reason={!canGoBack ? 'No previous page in history' : undefined}
             className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
               canGoBack
                 ? 'bg-[#242424] hover:bg-[#2c2c2c] border-white/15 text-white cursor-pointer'
@@ -118,7 +119,8 @@ export default function TopBar({
             onClick={onGoForward}
             disabled={!canGoForward}
             aria-label="Go forward"
-            title="Forward"
+            title={canGoForward ? 'Forward' : 'No next page in history'}
+            data-disabled-reason={!canGoForward ? 'No next page in history' : undefined}
             className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
               canGoForward
                 ? 'bg-[#242424] hover:bg-[#2c2c2c] border-white/15 text-white cursor-pointer'
