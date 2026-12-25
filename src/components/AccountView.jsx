@@ -196,7 +196,7 @@ export default function AccountView({
           <h2 className="text-headline-md text-white">Display &amp; accessibility</h2>
         </div>
         <p className="text-body-sm text-[#B3B3B3]">
-          Locked to the high-contrast Spotify Dark palette (#121212 canvas, #1ED760 accents). Enable High Contrast if you need stronger borders.
+          Tuned for a calm dark canvas (#121212 background, #1ED760 accents). Enable High Contrast if you need stronger borders.
         </p>
         <div className="pt-1">
           <ThemeSelector />
@@ -213,7 +213,7 @@ export default function AccountView({
           {SHORTCUTS.map((s) => (
             <div key={s.key} className="flex items-center justify-between gap-4 py-2.5 text-sm">
               <span className="text-[#B3B3B3]">{s.desc}</span>
-              <kbd className="chip font-mono text-xs shrink-0">{s.key}</kbd>
+              <kbd className="chip tabular-nums text-xs shrink-0">{s.key}</kbd>
             </div>
           ))}
         </div>

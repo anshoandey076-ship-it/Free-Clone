@@ -10,7 +10,7 @@ export default function Footer({ onNavigate }) {
 
   return (
     <footer className="bg-[#121212] border-t border-[#7C7C7C]/30 px-4 sm:px-6 lg:px-8 py-10 text-[#B3B3B3] text-sm">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 pb-8 border-b border-[#7C7C7C]/20">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-[#7C7C7C]/20">
         {/* Brand */}
         <div className="space-y-3">
           <button
@@ -27,7 +27,7 @@ export default function Footer({ onNavigate }) {
             </span>
           </button>
           <p className="text-xs text-[#B3B3B3] leading-relaxed">
-            High-contrast music and podcast streaming built on the Spotify Dark design system.
+            Music and podcasts in one focused dark player.
           </p>
         </div>
 

@@ -51,19 +51,24 @@ export function useEqualizer(audioRef) {
   };
 
   const connect = () => {
-    if (!audioRef.current || isEnabledRef.current) return;
+    if (!audioRef.current) return;
 
     try {
       const ctx = initAudioContext();
       if (ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }
-      if (sourceRef.current) {
-        sourceRef.current.disconnect();
+
+      // HTMLMediaElement audio source can only be created ONCE per audio element.
+      if (!sourceRef.current) {
+        try {
+          sourceRef.current = ctx.createMediaElementSource(audioRef.current);
+          sourceRef.current.connect(filtersRef.current[0]);
+          filtersRef.current[filtersRef.current.length - 1].connect(ctx.destination);
+        } catch (err) {
+          console.warn('Media element source already connected or failed:', err);
+        }
       }
-      sourceRef.current = ctx.createMediaElementSource(audioRef.current);
-      sourceRef.current.connect(filtersRef.current[0]);
-      filtersRef.current[filtersRef.current.length - 1].connect(ctx.destination);
       isEnabledRef.current = true;
     } catch (e) {
       console.warn('Web Audio API not supported or failed:', e);
@@ -71,10 +76,6 @@ export function useEqualizer(audioRef) {
   };
 
   const disconnect = () => {
-    if (sourceRef.current) {
-      sourceRef.current.disconnect();
-      sourceRef.current = null;
-    }
     isEnabledRef.current = false;
   };
 
@@ -86,7 +87,9 @@ export function useEqualizer(audioRef) {
     }
     presetRef.current = presetName;
     filtersRef.current.forEach((filter, i) => {
-      filter.gain.value = preset.gains[i];
+      if (filter?.gain) {
+        filter.gain.value = preset.gains[i];
+      }
     });
   };
 
@@ -94,13 +97,13 @@ export function useEqualizer(audioRef) {
     if (audioContextRef.current?.state === 'suspended') {
       audioContextRef.current.resume().catch(() => {});
     }
-    if (filtersRef.current[index]) {
+    if (filtersRef.current[index]?.gain) {
       filtersRef.current[index].gain.value = Math.max(-12, Math.min(12, gain));
     }
   };
 
   const getGains = () => {
-    return filtersRef.current.map((f) => f.gain.value);
+    return filtersRef.current.map((f) => f?.gain?.value ?? 0);
   };
 
   return {
@@ -124,9 +127,13 @@ export default function EqualizerPanel({ isOpen, audioRef, onClose }) {
 
   useEffect(() => {
     if (!isOpen) return;
-    eqRef.current.connect();
-    eqRef.current.setPreset(activePreset);
-    setCustomGains(eqRef.current.getGains());
+    try {
+      eqRef.current.connect();
+      eqRef.current.setPreset(activePreset);
+      setCustomGains(eqRef.current.getGains());
+    } catch (e) {
+      console.warn('Equalizer init error:', e);
+    }
   }, [isOpen, audioRef]);
 
   const handlePresetChange = (preset) => {
@@ -232,7 +239,7 @@ export default function EqualizerPanel({ isOpen, audioRef, onClose }) {
                   }}
                   aria-label={`${freq} Hz gain`}
                 />
-                <span className="text-[10px] font-mono text-[#B3B3B3]">
+                <span className="text-[10px] tabular-nums text-[#B3B3B3]">
                   {customGains[i] > 0 ? '+' : ''}{customGains[i]}
                 </span>
                 <span className="text-[10px] text-[#B3B3B3] font-medium">
@@ -243,7 +250,7 @@ export default function EqualizerPanel({ isOpen, audioRef, onClose }) {
           </div>
         </section>
 
-        {/* Volume Normalization (UI state only; no DSP normalization engine in this build) */}
+        {/* Volume Normalization */}
         <section className="pt-4 border-t border-white/10">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -260,6 +267,3 @@ export default function EqualizerPanel({ isOpen, audioRef, onClose }) {
     </div>
   );
 }
-
-
-

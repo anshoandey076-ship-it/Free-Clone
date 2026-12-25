@@ -36,7 +36,7 @@ export function SupportView({ onBack }) {
           {shortcuts.map((s) => (
             <div key={s.keys} className="flex items-center justify-between gap-4 py-3 text-sm">
               <span className="text-[#B3B3B3]">{s.action}</span>
-              <kbd className="chip font-mono text-xs">{s.keys}</kbd>
+              <kbd className="chip tabular-nums text-xs">{s.keys}</kbd>
             </div>
           ))}
         </div>
@@ -148,7 +148,7 @@ export function LegalView({ page = 'privacy', onBack, onSwitchPage }) {
         ) : (
           <>
             <p>
-              VibeStream is a music and podcast web player interface built on the <code className="text-white">Spotify Dark</code> design token specification. All album artwork, song metadata, and podcast RSS feeds remain the property of their respective creators and publishers.
+              VibeStream is a music and podcast web player. All album artwork, song metadata, and podcast RSS feeds remain the property of their respective creators and publishers.
             </p>
             <p>
               Podcast directory search and episode metadata are retrieved from public podcast RSS feeds via the Apple iTunes Search API. Lyrics, when shown, are sourced from LRCLIB.

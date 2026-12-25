@@ -371,9 +371,9 @@ export default function MainContent({
           </div>
           {!searchLoading && (
             <span className="text-caption text-[#B3B3B3]">
-              {searchSongs.length} {searchSongs.length === 1 ? 'song' : 'songs'} Ã‚Â·{' '}
+              {searchSongs.length} {searchSongs.length === 1 ? 'song' : 'songs'} ·{' '}
               {searchArtists.length}{' '}
-              {searchArtists.length === 1 ? 'artist' : 'artists'} Ã‚Â·{' '}
+              {searchArtists.length === 1 ? 'artist' : 'artists'} ·{' '}
               {searchPodcasts.length}{' '}
               {searchPodcasts.length === 1 ? 'podcast' : 'podcasts'}
             </span>
@@ -511,7 +511,7 @@ export default function MainContent({
                         {topSong.title}
                       </h3>
                       <p className="text-body-md text-[#B3B3B3] mt-1 truncate">
-                        Song Ã‚Â·{' '}
+                        Song ·{' '}
                         <span className="text-white font-semibold">
                           {topSong.artist}
                         </span>
@@ -817,8 +817,8 @@ export default function MainContent({
                     </p>
                     <p className="text-body-sm text-[#B3B3B3] truncate">
                       {ep.showTitle || ep.artist}
-                      {ep.duration > 0 ? ` Ã‚Â· ${formatTime(ep.duration)}` : ''}
-                      {progress > 0 ? ` Ã‚Â· ${formatTime(progress)} played` : ''}
+                      {ep.duration > 0 ? ` · ${formatTime(ep.duration)}` : ''}
+                      {progress > 0 ? ` · ${formatTime(progress)} played` : ''}
                     </p>
                   </div>
                   <button
@@ -1052,9 +1052,9 @@ export default function MainContent({
                   {playlist.name}
                 </h1>
                 <p className="text-body-md text-[#B3B3B3]">
-                  {playlist.description} Ã‚Â· {baseSongs.length}{' '}
+                  {playlist.description} · {baseSongs.length}{' '}
                   {baseSongs.length === 1 ? 'song' : 'songs'}
-                  {totalDuration > 0 ? ` Ã‚Â· ${formatTime(totalDuration)}` : ''}
+                  {totalDuration > 0 ? ` · ${formatTime(totalDuration)}` : ''}
                 </p>
               </>
             )}
@@ -1527,7 +1527,7 @@ export default function MainContent({
     );
   }
 
-  // HOME VIEW (Default Ã¢â‚¬â€ Chips + Tonal Quick-Pick + Horizontal Carousels with "Show all")
+  // HOME VIEW (Default — Chips + Tonal Quick-Pick + Horizontal Carousels)
   const featuredSong = trendingSongs[0] || null;
   const isFeaturedCurrent = featuredSong && currentSong?.id === featuredSong.id;
   const isFeaturedLiked = featuredSong ? isSongLiked(featuredSong.id) : false;
@@ -1547,18 +1547,9 @@ export default function MainContent({
       {/* Greeting, Category Chips, Featured Spotlight & Quick-Pick */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-headline-display font-spotify-title text-white">
-              {getGreeting()}
-            </h1>
-            <p className="text-body-sm text-[#B3B3B3] mt-0.5">
-              Fast access to music and podcasts.
-            </p>
-          </div>
-          <span className="chip text-[#1ED760] font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#1ED760]" />
-            Live audio
-          </span>
+          <h1 className="text-headline-display font-spotify-title text-white">
+            {getGreeting()}
+          </h1>
         </div>
 
         {/* Filter Chips */}

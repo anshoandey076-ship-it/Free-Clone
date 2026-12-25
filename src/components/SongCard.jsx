@@ -130,8 +130,10 @@ export default function SongCard({
 
       {/* Card Footer Quick Actions */}
       <div className="flex items-center justify-between gap-1 mt-2.5 pt-2 border-t border-[#7C7C7C]/20">
-        <span className="chip min-w-0 overflow-hidden whitespace-nowrap text-ellipsis block flex-1 !px-2 !py-0.5 text-[11px]">
-          {song.album && song.album !== 'Single' ? song.album : song.genre || 'Audio'}
+        <span className="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis block flex-1 text-[11px] text-[#B3B3B3]">
+          {song.album && song.album !== 'Single' && song.album !== 'YouTube Music'
+            ? song.album
+            : ''}
         </span>
 
         <div className="flex items-center gap-0.5 shrink-0">

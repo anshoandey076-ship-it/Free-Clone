@@ -187,7 +187,7 @@ export default function NowPlayingFullscreen({
         {/* Progress Bar */}
         <div className="px-6 pb-4">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-mono text-[#B3B3B3] w-12 text-right">
+            <span className="text-xs tabular-nums text-[#B3B3B3] w-12 text-right">
               {formatTime(currentTime)}
             </span>
             <div
@@ -209,7 +209,7 @@ export default function NowPlayingFullscreen({
                 style={{ left: 'var(--progress, 0%)' }}
               />
             </div>
-            <span className="text-xs font-mono text-[#B3B3B3] w-12">
+            <span className="text-xs tabular-nums text-[#B3B3B3] w-12">
               {formatTime(effectiveDuration)}
             </span>
           </div>
@@ -415,7 +415,7 @@ export default function NowPlayingFullscreen({
                 <Moon className="w-4 h-4 text-[#1ED760] shrink-0" />
                 <p className="text-xs text-white truncate">
                   Sleep in{' '}
-                  <span className="font-mono text-[#1ED760] tabular-nums">
+                  <span className="text-[#1ED760] tabular-nums">
                     {formatSleepTime(sleepTimerRemaining)}
                   </span>
                 </p>

@@ -15,9 +15,8 @@
   --color-error: #FF4D4D;
 
   /* ---- DESIGN.md typography ---- */
-  /* Uses SpotifyMixUITitle / SpotifyMixUI if locally licensed, falling back to loaded Plus Jakarta Sans / Inter */
-  --font-spotify-title: "SpotifyMixUITitle", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-spotify-ui: "SpotifyMixUI", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-spotify-title: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-spotify-ui: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* ---- DESIGN.md typography scale ---- */
   --text-headline-display: 24px / 29px;
@@ -32,7 +31,7 @@
   --text-caption: 12px / 1.35;
   --text-nav-link: 16px / 1.2;
 
-  --font-weight-headline: 400;
+  --font-weight-headline: 700;
   --font-weight-body: 400;
   --font-weight-label: 700;
   --font-weight-caption: 400;
@@ -130,9 +129,16 @@
     }
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1, h2, h3 {
     font-family: var(--font-spotify-title);
-    font-weight: 400;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  h4, h5, h6 {
+    font-family: var(--font-spotify-title);
+    font-weight: 600;
     letter-spacing: 0px;
     text-wrap: balance;
   }
@@ -619,13 +625,18 @@
     display: flex;
     align-items: center;
     padding: 0 8.5rem 0 2.75rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-spotify-ui);
+    font-variant-numeric: tabular-nums;
     font-size: 16px;
     line-height: 1;
     color: #ffffff;
     pointer-events: none;
     overflow: hidden;
     white-space: nowrap;
+  }
+
+  .password-field.is-revealed .password-field__mirror {
+    opacity: 0;
   }
 
   .password-field__glyph {
@@ -651,9 +662,14 @@
     background: transparent;
     color: transparent;
     caret-color: #ffffff;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-spotify-ui);
+    font-variant-numeric: tabular-nums;
     font-size: 16px;
     letter-spacing: normal;
+  }
+
+  .password-field.is-revealed .password-field__input {
+    color: #ffffff;
   }
 
   .password-field__input::placeholder {
@@ -816,7 +832,8 @@
     border-radius: 10px;
     background: #121212;
     border: 1px solid rgba(124, 124, 124, 0.3);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-spotify-ui);
+    font-variant-numeric: tabular-nums;
     font-size: 12px;
     color: #ffffff;
     word-break: break-all;
@@ -872,7 +889,8 @@
     border-radius: 12px;
     border: 1.5px solid rgba(255, 255, 255, 0.22);
     background: rgba(12, 13, 16, 0.92);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-spotify-ui);
+    font-variant-numeric: tabular-nums;
     font-size: 22px;
     font-weight: 700;
     color: #ffffff;

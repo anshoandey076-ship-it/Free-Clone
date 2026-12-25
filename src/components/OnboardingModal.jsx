@@ -111,21 +111,21 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
                   Stream music and podcasts with synced playlists in a high-contrast dark interface.
                 </p>
                 <div className="space-y-3 text-left">
-                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-xl">
+                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
                     <Check className="w-5 h-5 text-[#1ED760] shrink-0" />
-                    <span className="text-sm text-white">Ad-free streaming</span>
+                    <span className="text-sm text-white">Instant music &amp; artist search</span>
                   </div>
-                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-xl">
+                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
                     <Check className="w-5 h-5 text-[#1ED760] shrink-0" />
-                    <span className="text-sm text-white">High-quality audio</span>
+                    <span className="text-sm text-white">Synced playlists across devices</span>
                   </div>
-                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-xl">
+                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
                     <Check className="w-5 h-5 text-[#1ED760] shrink-0" />
-                    <span className="text-sm text-white">Offline downloads</span>
+                    <span className="text-sm text-white">Podcast speed &amp; resume tracking</span>
                   </div>
-                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-xl">
+                  <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
                     <Check className="w-5 h-5 text-[#1ED760] shrink-0" />
-                    <span className="text-sm text-white">Smart recommendations</span>
+                    <span className="text-sm text-white">10-band equalizer &amp; synced lyrics</span>
                   </div>
                 </div>
               </div>
@@ -221,7 +221,7 @@ export default function OnboardingModal({ isOpen, onComplete, onSkip }) {
                 <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
                   <Check className="w-10 h-10 text-[#1ED760]" />
                 </div>
-                <h3 className="text-2xl font-extrabold text-white mb-2">Ready to Catalyze!</h3>
+                <h3 className="text-2xl font-bold text-white mb-2">You&apos;re all set</h3>
                 <p className="text-[#B3B3B3] mb-6">
                   Your preferences have been saved. Start exploring trending tracks,
                   create playlists, and discover new artists.
