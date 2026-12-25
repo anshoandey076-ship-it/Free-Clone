@@ -146,6 +146,7 @@ export default function MainContent({
   trackMap,
   playlists,
   likedIds,
+  likedSet,
   followedArtistIds = [],
   savedEpisodes = [],
   episodeProgress = {},
@@ -195,7 +196,47 @@ export default function MainContent({
     [savedEpisodes]
   );
 
+  // O(1) liked test. App passes a memoized `likedSet`; fall back to an
+  // includes over likedIds so the view still works if the prop is omitted.
+  const isSongLiked = likedSet
+    ? (id) => likedSet.has(id)
+    : (id) => likedIds.includes(id);
+
+  // Memoized liked songs list for the "Liked Songs" view. Avoids recomputing
+  // the map/filter on every render (e.g. when isPlaying changes).
+  const likedSongs = useMemo(
+    () => likedIds.map((id) => trackMap[id]).filter(Boolean),
+    [likedIds, trackMap]
+  );
+
   const normalizedQuery = searchQuery.trim();
+
+  // Memoized search view data (computed always; only used when normalizedQuery is truthy)
+  const matchingPlaylists = useMemo(
+    () =>
+      playlists.filter((pl) =>
+        pl.name.toLowerCase().includes(normalizedQuery.toLowerCase())
+      ),
+    [playlists, normalizedQuery]
+  );
+
+  const matchingAlbums = useMemo(() => {
+    if (!normalizedQuery) return [];
+    const albumsMap = new Map();
+    for (const s of searchResults?.songs || []) {
+      const alb = s.album && s.album !== 'Single' ? s.album : '';
+      if (alb && !albumsMap.has(alb.toLowerCase())) {
+        albumsMap.set(alb.toLowerCase(), { name: alb, song: s });
+      }
+    }
+    return Array.from(albumsMap.values());
+  }, [searchResults, normalizedQuery]);
+
+  // Top search result (songs[0]) for the hero display
+  const topSong = useMemo(
+    () => (normalizedQuery ? searchResults?.songs?.[0] : undefined),
+    [searchResults, normalizedQuery]
+  );
 
   // NOT FOUND VIEW
   if (activeView.type === 'notfound') {
@@ -264,22 +305,10 @@ export default function MainContent({
   // LIVE SEARCH RESULTS VIEW
   if (normalizedQuery) {
     const {
-      songs: searchSongs = [],
       artists: searchArtists = [],
       podcasts: searchPodcasts = [],
     } = searchResults;
-    const topSong = searchSongs[0];
-    const matchingPlaylists = playlists.filter((pl) =>
-      pl.name.toLowerCase().includes(normalizedQuery.toLowerCase())
-    );
-    const albumsMap = new Map();
-    for (const s of searchSongs) {
-      const alb = s.album && s.album !== 'Single' ? s.album : '';
-      if (alb && !albumsMap.has(alb.toLowerCase())) {
-        albumsMap.set(alb.toLowerCase(), { name: alb, song: s });
-      }
-    }
-    const matchingAlbums = Array.from(albumsMap.values());
+    const searchSongs = searchResults?.songs || [];
 
     const filterPills = [
       { id: 'all', label: 'All', icon: Filter },
@@ -309,9 +338,9 @@ export default function MainContent({
           </div>
           {!searchLoading && (
             <span className="text-caption text-[#B3B3B3]">
-              {searchSongs.length} {searchSongs.length === 1 ? 'song' : 'songs'} ·{' '}
+              {searchSongs.length} {searchSongs.length === 1 ? 'song' : 'songs'} Ã‚Â·{' '}
               {searchArtists.length}{' '}
-              {searchArtists.length === 1 ? 'artist' : 'artists'} ·{' '}
+              {searchArtists.length === 1 ? 'artist' : 'artists'} Ã‚Â·{' '}
               {searchPodcasts.length}{' '}
               {searchPodcasts.length === 1 ? 'podcast' : 'podcasts'}
             </span>
@@ -449,7 +478,7 @@ export default function MainContent({
                         {topSong.title}
                       </h3>
                       <p className="text-body-md text-[#B3B3B3] mt-1 truncate">
-                        Song ·{' '}
+                        Song Ã‚Â·{' '}
                         <span className="text-white font-semibold">
                           {topSong.artist}
                         </span>
@@ -487,7 +516,7 @@ export default function MainContent({
                           isCurrent={currentSong?.id === song.id}
                           isPlaying={isPlaying}
                           isLoadingAudio={isLoadingAudio}
-                          isLiked={likedIds.includes(song.id)}
+                          isLiked={isSongLiked(song.id)}
                           playlists={playlists}
                           onPlayToggle={(s) => onPlayToggle(s, searchSongs)}
                           onToggleLike={onToggleLike}
@@ -496,6 +525,7 @@ export default function MainContent({
                           }
                           onAddToQueue={onAddToQueue}
                           onPlayNext={onPlayNext}
+                          onOpenCreatePlaylist={onCreatePlaylist}
                           onAddSongToPlaylistMenu={onAddToPlaylist}
                         />
                       ))}
@@ -517,13 +547,14 @@ export default function MainContent({
                         isCurrent={currentSong?.id === song.id}
                         isPlaying={isPlaying}
                         isLoadingAudio={isLoadingAudio}
-                        isLiked={likedIds.includes(song.id)}
+                        isLiked={isSongLiked(song.id)}
                         playlists={playlists}
                         onPlayToggle={(s) => onPlayToggle(s, searchSongs)}
                         onToggleLike={onToggleLike}
                         onSelectArtist={(id) =>
                           onNavigate({ type: 'artist', id })
                         }
+                        onOpenCreatePlaylist={onCreatePlaylist}
                         onAddToPlaylist={onAddToPlaylist}
                         onAddToQueue={onAddToQueue}
                         onPlayNext={onPlayNext}
@@ -657,11 +688,12 @@ export default function MainContent({
                 isCurrent={currentSong?.id === song.id}
                 isPlaying={isPlaying}
                 isLoadingAudio={isLoadingAudio}
-                isLiked={likedIds.includes(song.id)}
+                isLiked={isSongLiked(song.id)}
                 playlists={playlists}
                 onPlayToggle={(s) => onPlayToggle(s, items)}
                 onToggleLike={onToggleLike}
                 onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                onOpenCreatePlaylist={onCreatePlaylist}
                 onAddToPlaylist={onAddToPlaylist}
                 onAddToQueue={onAddToQueue}
                 onPlayNext={onPlayNext}
@@ -741,8 +773,8 @@ export default function MainContent({
                     </p>
                     <p className="text-body-sm text-[#B3B3B3] truncate">
                       {ep.showTitle || ep.artist}
-                      {ep.duration > 0 ? ` · ${formatTime(ep.duration)}` : ''}
-                      {progress > 0 ? ` · ${formatTime(progress)} played` : ''}
+                      {ep.duration > 0 ? ` Ã‚Â· ${formatTime(ep.duration)}` : ''}
+                      {progress > 0 ? ` Ã‚Â· ${formatTime(progress)} played` : ''}
                     </p>
                   </div>
                   <button
@@ -767,7 +799,6 @@ export default function MainContent({
 
   // LIKED SONGS VIEW
   if (activeView.type === 'liked') {
-    const likedSongs = likedIds.map((id) => trackMap[id]).filter(Boolean);
 
     return (
       <div className="pb-10 animate-fade-in">
@@ -847,6 +878,7 @@ export default function MainContent({
                   onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
                   onAddToQueue={onAddToQueue}
                   onPlayNext={onPlayNext}
+                  onOpenCreatePlaylist={onCreatePlaylist}
                   onAddSongToPlaylistMenu={onAddToPlaylist}
                 />
               ))}
@@ -965,9 +997,9 @@ export default function MainContent({
                   {playlist.name}
                 </h1>
                 <p className="text-body-md text-[#B3B3B3]">
-                  {playlist.description} · {baseSongs.length}{' '}
+                  {playlist.description} Ã‚Â· {baseSongs.length}{' '}
                   {baseSongs.length === 1 ? 'song' : 'songs'}
-                  {totalDuration > 0 ? ` · ${formatTime(totalDuration)}` : ''}
+                  {totalDuration > 0 ? ` Ã‚Â· ${formatTime(totalDuration)}` : ''}
                 </p>
               </>
             )}
@@ -1062,13 +1094,14 @@ export default function MainContent({
                   isCurrent={currentSong?.id === song.id}
                   isPlaying={isPlaying}
                   isLoadingAudio={isLoadingAudio}
-                  isLiked={likedIds.includes(song.id)}
+                  isLiked={isSongLiked(song.id)}
                   playlists={playlists}
                   onPlayToggle={(s) => onPlayToggle(s, displayedSongs)}
                   onToggleLike={onToggleLike}
                   onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
                   onAddToQueue={onAddToQueue}
                   onPlayNext={onPlayNext}
+                  onOpenCreatePlaylist={onCreatePlaylist}
                   onAddSongToPlaylistMenu={onAddToPlaylist}
                   onMoveUp={
                     canReorder && idx > 0
@@ -1102,13 +1135,14 @@ export default function MainContent({
                     isCurrent={currentSong?.id === song.id}
                     isPlaying={isPlaying}
                     isLoadingAudio={isLoadingAudio}
-                    isLiked={likedIds.includes(song.id)}
+                    isLiked={isSongLiked(song.id)}
                     playlists={playlists}
                     onPlayToggle={(s) => onPlayToggle(s, recommended)}
                     onToggleLike={onToggleLike}
                     onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
                     onAddToQueue={onAddToQueue}
                     onPlayNext={onPlayNext}
+                    onOpenCreatePlaylist={onCreatePlaylist}
                     onAddSongToPlaylistMenu={onAddToPlaylist}
                     onAddToPlaylist={(s) => onAddToPlaylist(playlist.id, s)}
                   />
@@ -1230,13 +1264,14 @@ export default function MainContent({
                 isCurrent={currentSong?.id === song.id}
                 isPlaying={isPlaying}
                 isLoadingAudio={isLoadingAudio}
-                isLiked={likedIds.includes(song.id)}
+                isLiked={isSongLiked(song.id)}
                 playlists={playlists}
                 onPlayToggle={(s) => onPlayToggle(s, artistSongs)}
                 onToggleLike={onToggleLike}
                 onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
                 onAddToQueue={onAddToQueue}
                 onPlayNext={onPlayNext}
+                onOpenCreatePlaylist={onCreatePlaylist}
                 onAddSongToPlaylistMenu={onAddToPlaylist}
               />
             ))}
@@ -1397,11 +1432,12 @@ export default function MainContent({
                   isCurrent={currentSong?.id === song.id}
                   isPlaying={isPlaying}
                   isLoadingAudio={isLoadingAudio}
-                  isLiked={likedIds.includes(song.id)}
+                  isLiked={isSongLiked(song.id)}
                   playlists={playlists}
                   onPlayToggle={(s) => onPlayToggle(s, trendingSongs)}
                   onToggleLike={onToggleLike}
                   onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                  onOpenCreatePlaylist={onCreatePlaylist}
                   onAddToPlaylist={onAddToPlaylist}
                   onAddToQueue={onAddToQueue}
                   onPlayNext={onPlayNext}
@@ -1414,10 +1450,10 @@ export default function MainContent({
     );
   }
 
-  // HOME VIEW (Default — Chips + Tonal Quick-Pick + Horizontal Carousels with "Show all")
+  // HOME VIEW (Default Ã¢â‚¬â€ Chips + Tonal Quick-Pick + Horizontal Carousels with "Show all")
   const featuredSong = trendingSongs[0] || null;
   const isFeaturedCurrent = featuredSong && currentSong?.id === featuredSong.id;
-  const isFeaturedLiked = featuredSong ? likedIds.includes(featuredSong.id) : false;
+  const isFeaturedLiked = featuredSong ? isSongLiked(featuredSong.id) : false;
 
   const showHomeMusic = homeFilter === 'all' || homeFilter === 'music';
   const showHomePodcasts = homeFilter === 'all' || homeFilter === 'podcasts';
@@ -1643,11 +1679,12 @@ export default function MainContent({
                 isCurrent={currentSong?.id === song.id}
                 isPlaying={isPlaying}
                 isLoadingAudio={isLoadingAudio}
-                isLiked={likedIds.includes(song.id)}
+                isLiked={isSongLiked(song.id)}
                 playlists={playlists}
                 onPlayToggle={(s) => onPlayToggle(s, recentlyPlayed)}
                 onToggleLike={onToggleLike}
                 onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                onOpenCreatePlaylist={onCreatePlaylist}
                 onAddToPlaylist={onAddToPlaylist}
                 onAddToQueue={onAddToQueue}
                 onPlayNext={onPlayNext}
@@ -1705,11 +1742,12 @@ export default function MainContent({
                   isCurrent={currentSong?.id === song.id}
                   isPlaying={isPlaying}
                   isLoadingAudio={isLoadingAudio}
-                  isLiked={likedIds.includes(song.id)}
+                  isLiked={isSongLiked(song.id)}
                   playlists={playlists}
                   onPlayToggle={(s) => onPlayToggle(s, trendingSongs)}
                   onToggleLike={onToggleLike}
                   onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                  onOpenCreatePlaylist={onCreatePlaylist}
                   onAddToPlaylist={onAddToPlaylist}
                   onAddToQueue={onAddToQueue}
                   onPlayNext={onPlayNext}
