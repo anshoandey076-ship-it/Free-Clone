@@ -43,7 +43,7 @@ function PrimaryNav({ activeType, collapsed, onSelect }) {
     <nav className="relative space-y-1" aria-label="Main navigation">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 right-0 rounded-md bg-[#242424] transition-[transform,height,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        className="pointer-events-none absolute left-0 right-0 rounded-md bg-[#242424] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           top: 0,
           height: indicator.height,
@@ -65,23 +65,33 @@ function PrimaryNav({ activeType, collapsed, onSelect }) {
             }}
             type="button"
             onClick={() => onSelect({ type: item.id })}
-            title={collapsed ? item.label : undefined}
+            title={item.label}
             aria-label={item.label}
             className={`relative z-[1] w-full flex items-center ${
-              collapsed ? 'justify-center px-2' : 'gap-3 px-3'
-            } py-2 rounded-md text-nav-link font-label font-spotify-ui transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+              collapsed ? 'justify-center px-2' : 'px-3'
+            } py-2 rounded-md text-nav-link font-label font-spotify-ui transition-[color,background-color] duration-200 cursor-pointer btn-lift btn-press btn-focus ${
               isActive
                 ? 'text-white'
                 : 'text-[#B3B3B3] hover:text-white hover:bg-[#242424]/50'
             }`}
           >
             <Icon
-              className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
-                isActive ? 'text-[#1ED760]' : ''
+              className={`w-5 h-5 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none ${
+                isActive ? 'text-[#1ED760] scale-105' : 'scale-100'
               }`}
             />
             {!collapsed && (
-              <span className="text-label-md font-label font-spotify-ui">{item.label}</span>
+              <span
+                className={`grid transition-[grid-template-columns,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  isActive
+                    ? 'grid-cols-[1fr] opacity-100 ml-3'
+                    : 'grid-cols-[0fr] opacity-0 ml-0'
+                }`}
+              >
+                <span className="overflow-hidden whitespace-nowrap text-label-md font-label font-spotify-ui">
+                  {item.label}
+                </span>
+              </span>
             )}
           </button>
         );

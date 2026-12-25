@@ -150,9 +150,9 @@ export default function TopBar({
         {/* Centered Pill Search Bar + Recent Searches Dropdown */}
         <div
           ref={searchBoxRef}
-          className={`relative flex-1 min-w-0 transition-[max-width,flex-grow] duration-250 ease-out ${
-            searchFocused || searchQuery ? 'max-w-xl md:flex-[1.35]' : 'max-w-md'
-          }`}
+          className={`relative flex-1 min-w-0 transition-[max-width,flex-grow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            searchFocused || searchQuery ? 'max-w-2xl md:flex-[1.45]' : 'max-w-md'
+          } ${searchFocused ? 'scale-[1.01]' : 'scale-100'}`}
         >
           <form
             onSubmit={(e) => {
@@ -164,8 +164,10 @@ export default function TopBar({
             }}
           >
             <Search
-              className={`w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-200 ${
-                searchFocused ? 'text-[#1ED760]' : 'text-[#9A9A9A]'
+              className={`w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none ${
+                searchFocused
+                  ? 'text-[#1ED760] scale-110 -rotate-6'
+                  : 'text-[#9A9A9A] scale-100 rotate-0'
               }`}
               aria-hidden="true"
             />
@@ -200,7 +202,11 @@ export default function TopBar({
                 <X className="w-4 h-4" />
               </button>
             ) : (
-              <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold text-[#9A9A9A] bg-white/[0.05] border border-white/[0.1] rounded-md absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+              <kbd
+                className={`hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold text-[#9A9A9A] bg-white/[0.05] border border-white/[0.1] rounded-md absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none transition-all duration-200 motion-reduce:transition-none ${
+                  searchFocused ? 'opacity-0 scale-90' : 'opacity-100 scale-100'
+                }`}
+              >
                 /
               </kbd>
             )}
