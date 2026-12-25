@@ -134,7 +134,7 @@ function AppContent() {
   // Supabase Auth & Cloud Sync state
   const [user, setUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('idle');
-const [syncError, setSyncError] = useState(null);
+  const [syncError, setSyncError] = useState(null);
   const activeUserIdRef = useRef(null);
   const syncSeqRef = useRef(0);
   const [authAnnouncement, setAuthAnnouncement] = useState('');
@@ -424,7 +424,7 @@ const [syncError, setSyncError] = useState(null);
   // Helper to sync user's cloud library cleanly
   const formatSyncError = useCallback((err) => formatSupabaseError(err), []);
 
-const syncFromCloud = useCallback(
+  const syncFromCloud = useCallback(
     async (sessionUser, shouldMergeGuest = false) => {
       if (!sessionUser?.id) return;
       const seq = ++syncSeqRef.current;
@@ -489,7 +489,7 @@ const syncFromCloud = useCallback(
       const nextUser = session?.user || null;
       const prevId = activeUserIdRef.current;
 
-if (event === 'INITIAL_SESSION') {
+      if (event === 'INITIAL_SESSION') {
         hadInitialAuthRef.current = true;
         activeUserIdRef.current = nextUser?.id || null;
         syncSeqRef.current += 1;
@@ -518,7 +518,7 @@ if (event === 'INITIAL_SESSION') {
         return;
       }
 
-if (event === 'SIGNED_OUT') {
+      if (event === 'SIGNED_OUT') {
         syncSeqRef.current += 1;
         activeUserIdRef.current = null;
         setUser(null);
@@ -685,7 +685,7 @@ if (event === 'SIGNED_OUT') {
   }, [searchQuery, cacheTracks, saveSearchQuery]);
 
   // Fetch artist details when viewing an artist
-useEffect(() => {
+  useEffect(() => {
     if (activeView.type !== 'artist' || !activeView.id) return;
     let cancelled = false;
     setArtistLoading(true);
@@ -714,7 +714,7 @@ useEffect(() => {
   }, [activeView, cacheTracks]);
 
   // Fetch podcast show & episodes when viewing /show/:id
-const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) => {
+  const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) => {
     if (!showId) return;
     setPodcastLoading(true);
     setPodcastError(null);
@@ -965,7 +965,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
             .filter(Boolean)
             .join(' ');
           attempt.directError = formatAudioDiag(sourceLabel, streamTarget, audio, directReason, playErr);
-          const proxyUrl = song.type !== 'episode' ? fallbackAudioUrl(song.id) : '';
+          const proxyUrl = '';
           if (attempt.isDirect && !attempt.fellBack && proxyUrl && streamTarget !== proxyUrl) {
             console.warn('[VibeStream] Direct audio URL failed, falling back to /api/audio:', attempt.directError);
             attempt.fellBack = true;
@@ -1485,7 +1485,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     );
     showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
 
-if (user?.id) {
+    if (user?.id) {
       setSyncStatus('syncing');
       runOptimisticMutation({
         applyOptimistic: () => {},
@@ -1550,7 +1550,7 @@ if (user?.id) {
     }
   };
 
-const handleAddToPlaylist = (playlistId, songOrId) => {
+  const handleAddToPlaylist = (playlistId, songOrId) => {
     const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
     const songId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
     if (!songId) return;
@@ -1701,7 +1701,7 @@ const handleAddToPlaylist = (playlistId, songOrId) => {
 
   const handleToggleFollowArtist = (artist) => {
     if (!artist?.id) return;
-setFollowedArtistIds((prev) => {
+    setFollowedArtistIds((prev) => {
       const exists = prev.includes(artist.id);
       showToast(exists ? `Unfollowed ${artist.name} on this device` : `Following ${artist.name} on this device`);
       return exists ? prev.filter((id) => id !== artist.id) : [artist.id, ...prev];
@@ -1710,7 +1710,7 @@ setFollowedArtistIds((prev) => {
 
   const handleToggleSaveEpisode = (episode) => {
     if (!episode?.id) return;
-setSavedEpisodes((prev) => {
+    setSavedEpisodes((prev) => {
       const exists = prev.some((e) => e.id === episode.id);
       showToast(exists ? 'Removed from Your Episodes on this device' : 'Saved to Your Episodes on this device');
       return exists ? prev.filter((e) => e.id !== episode.id) : [episode, ...prev];
@@ -1773,7 +1773,7 @@ setSavedEpisodes((prev) => {
         setPlayerMode('island');
       }
     },
-    [setActiveView, playerMode]
+    [setActiveView, playerMode, triggerIslandMorph]
   );
 
   const handleGoBack = useCallback(() => {
@@ -1824,7 +1824,7 @@ setSavedEpisodes((prev) => {
     document.documentElement.setAttribute('data-theme', prefs.theme);
   };
 
-return (
+  return (
     <div className="h-dvh w-full max-w-full bg-[#121212] text-white flex flex-col overflow-hidden overflow-x-clip">
       <div className="sr-only" aria-live="polite">
         {authAnnouncement}
@@ -1942,63 +1942,6 @@ return (
           const currentSrc = el.getAttribute('src');
           if (!currentSrc) return;
           const attempt = playbackAttemptRef.current;
-          if (
-            attempt &&
-            attempt.reqId === playRequestIdRef.current &&
-            attempt.isDirect &&
-            !attempt.fellBack &&
-            attempt.song?.type !== 'episode'
-          ) {
-            if (attempt.awaitingPlay) {
-              // Let loadAndPlayTrack's catch block handle the fallback cleanly.
-              return;
-            }
-            attempt.fellBack = true;
-            attempt.isDirect = false;
-            attempt.gen = (attempt.gen || 0) + 1;
-            const myGen = attempt.gen;
-            if (playbackWatchdogRef.current) {
-              clearTimeout(playbackWatchdogRef.current);
-              playbackWatchdogRef.current = null;
-            }
-            const resumeTime = el.currentTime || 0;
-            const proxyUrl = fallbackAudioUrl(attempt.song.id);
-            console.warn('[VibeStream] Direct audio stream errored, falling back to /api/audio');
-            setIsLoadingAudio(true);
-            setAudioError(null);
-            try {
-              el.pause();
-              el.removeAttribute('src');
-              el.load();
-            } catch {}
-            window.setTimeout(() => {
-              if (
-                attempt.reqId !== playRequestIdRef.current ||
-                attempt.gen !== myGen
-              ) {
-                return;
-              }
-              el.setAttribute('src', proxyUrl);
-              el.load();
-              if (resumeTime > 2) {
-                try {
-                  el.currentTime = resumeTime;
-                } catch {}
-              }
-              el.play().catch((err) => {
-                if (
-                  attempt.reqId !== playRequestIdRef.current ||
-                  attempt.gen !== myGen
-                ) {
-                  return;
-                }
-                setIsLoadingAudio(false);
-                setIsPlaying(false);
-                setAudioError(err?.message || 'Failed to play the audio stream from /api/audio.');
-              });
-            }, 0);
-            return;
-          }
           const code = el.error?.code;
           const messages = {
             1: 'Audio playback was aborted before completing.',
@@ -2070,7 +2013,7 @@ return (
               onSignOut={handleSignOut}
               onOpenQueue={() => setQueuePanelOpen(true)}
               onOpenEqualizer={() => setEqualizerOpen(true)}
-               onOpenNowPlaying={() => setPlayerMode('fullscreen')}
+              onOpenNowPlaying={() => setPlayerMode('fullscreen')}
               onOpenShare={() => openShareSheet('track', currentSong)}
               queueLength={queue.length}
               sleepTimerActive={!!sleepTimer}
@@ -2322,7 +2265,7 @@ return (
         onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
         onOpenQueue={() => setQueuePanelOpen((v) => !v)}
         onOpenEqualizer={() => setEqualizerOpen(true)}
-         onOpenNowPlaying={() => setPlayerMode('fullscreen')}
+        onOpenNowPlaying={() => setPlayerMode('fullscreen')}
         onToggleNowPlayingPanel={() => setNowPlayingPanelOpen((v) => !v)}
         nowPlayingPanelOpen={nowPlayingPanelOpen}
         onToggleLyrics={() => {
@@ -2344,7 +2287,7 @@ return (
         onCreate={handleCreatePlaylist}
       />
 
-<AuthModal
+      <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
@@ -2416,7 +2359,7 @@ return (
         onCycleRepeat={handleCycleRepeat}
         onToggleLike={handleToggleLike}
         onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-          onOpenQueue={() => { setPlayerMode('island'); setQueuePanelOpen(true); }}
+        onOpenQueue={() => { setPlayerMode('island'); setQueuePanelOpen(true); }}
         onOpenEqualizer={() => { setPlayerMode('island'); setEqualizerOpen(true); }}
         onOpenSleepTimer={() => { setPlayerMode('island'); setQueuePanelOpen(true); }}
         onShare={() => { setPlayerMode('island'); openShareSheet('track', currentSong); }}
@@ -2453,5 +2396,3 @@ export default function App() {
     </ThemeProvider>
   );
 }
-
-
