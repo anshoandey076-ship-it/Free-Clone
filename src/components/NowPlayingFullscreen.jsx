@@ -158,32 +158,27 @@ export default function NowPlayingFullscreen({
       </div>
 
       {/* Top Bar */}
-      <div className="flex items-center justify-between px-4 py-4 z-10">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={onClose}
-            className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white hover:bg-white/20 transition-colors btn-lift btn-press btn-focus"
-            aria-label="Close now playing"
-          >
-            <ChevronDown className="w-6 h-6" />
-          </button>
-          <button
-            onClick={onCollapse}
-            className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white hover:bg-white/20 transition-colors btn-lift btn-press btn-focus"
-            aria-label="Switch to dynamic island"
-            title="Switch to dynamic island"
-          >
-            <ChevronDown className="w-6 h-6 translate-y-1" />
-          </button>
-        </div>
-        <h2 className="text-xs font-bold uppercase tracking-wider text-[#B3B3B3]">Now Playing</h2>
+      <div className="flex items-center justify-between px-4 py-4 z-10 bg-gradient-to-b from-black/75 via-black/40 to-transparent">
         <button
+          type="button"
+          onClick={onCollapse}
+          className="w-10 h-10 flex items-center justify-center rounded-full bg-black/75 hover:bg-black/90 border border-white/25 backdrop-blur-md text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] transition-colors btn-lift btn-press btn-focus"
+          aria-label="Switch to dynamic island"
+          title="Switch to dynamic island"
+        >
+          <ChevronDown className="w-5 h-5" />
+        </button>
+        <h2 className="text-xs font-bold uppercase tracking-wider text-white px-3 py-1 rounded-full bg-black/60 border border-white/15 backdrop-blur-md">
+          Now Playing
+        </h2>
+        <button
+          type="button"
           onClick={scrollToUpNext}
-          className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white hover:bg-white/20 transition-colors btn-lift btn-press btn-focus"
+          className="w-10 h-10 flex items-center justify-center rounded-full bg-black/75 hover:bg-black/90 border border-white/25 backdrop-blur-md text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] transition-colors btn-lift btn-press btn-focus"
           aria-label="Go to Up Next"
           title="Up Next"
         >
-          <ListMusic className="w-6 h-6" />
+          <ListMusic className="w-5 h-5" />
         </button>
       </div>
 
