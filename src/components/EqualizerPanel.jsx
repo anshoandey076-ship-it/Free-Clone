@@ -224,29 +224,33 @@ export default function EqualizerPanel({ isOpen, audioRef, onClose }) {
               <span className="text-xs text-[#1ED760]">Modified from {EQ_PRESETS[activePreset]?.name || 'Flat'}</span>
             )}
           </div>
-          <div className="flex items-end justify-center gap-1.5 h-40 px-2">
-            {FREQUENCIES.map((freq, i) => (
-              <div key={freq} className="flex flex-col items-center gap-2 flex-1">
-                <input
-                  type="range"
-                  min="-12"
-                  max="12"
-                  value={customGains[i]}
-                  onChange={(e) => handleGainChange(i, e.target.value)}
-                  className="spotify-slider w-full h-full -rotate-90 origin-center transform"
-                  style={{
-                    background: `linear-gradient(to right, #1ED760 ${((customGains[i] + 12) / 24) * 100}%, #4d4d4d ${((customGains[i] + 12) / 24) * 100}%)`,
-                  }}
-                  aria-label={`${freq} Hz gain`}
-                />
-                <span className="text-[10px] tabular-nums text-[#B3B3B3]">
-                  {customGains[i] > 0 ? '+' : ''}{customGains[i]}
-                </span>
-                <span className="text-[10px] text-[#B3B3B3] font-medium">
-                  {freq >= 1000 ? `${freq / 1000}k` : freq}
-                </span>
-              </div>
-            ))}
+          <div className="overflow-x-auto pb-2 no-scrollbar">
+            <div className="flex items-end justify-between gap-2 h-44 px-2 min-w-[480px] sm:min-w-0">
+              {FREQUENCIES.map((freq, i) => (
+                <div key={freq} className="flex flex-col items-center justify-end gap-2 flex-1 min-w-[40px] h-full">
+                  <div className="relative w-10 h-28 flex items-center justify-center">
+                    <input
+                      type="range"
+                      min="-12"
+                      max="12"
+                      value={customGains[i]}
+                      onChange={(e) => handleGainChange(i, e.target.value)}
+                      className="spotify-slider w-28 h-2 -rotate-90 origin-center"
+                      style={{
+                        background: `linear-gradient(to right, #1ED760 ${((customGains[i] + 12) / 24) * 100}%, #4d4d4d ${((customGains[i] + 12) / 24) * 100}%)`,
+                      }}
+                      aria-label={`${freq} Hz gain`}
+                    />
+                  </div>
+                  <span className="text-[11px] tabular-nums text-[#B3B3B3]">
+                    {customGains[i] > 0 ? '+' : ''}{customGains[i]}
+                  </span>
+                  <span className="text-[11px] text-[#B3B3B3] font-medium">
+                    {freq >= 1000 ? `${freq / 1000}k` : freq}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 

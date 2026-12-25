@@ -109,12 +109,16 @@
     max-width: 100%;
   }
 
-  /* Mobile/touch-friendly tap targets scoped to coarse pointers so desktop rows remain dense */
+  /* Mobile/touch-friendly tap targets scoped to primary controls so inline links & compact chips never distort */
   @media (pointer: coarse) {
-    button,
-    a,
-    [role="button"] {
+    .icon-button,
+    .btn-primary,
+    .btn-secondary,
+    .action-button,
+    .hold-confirm {
       min-height: 44px;
+    }
+    .icon-button {
       min-width: 44px;
     }
   }

@@ -388,8 +388,8 @@ export default function Sidebar({
     <>
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden md:flex shrink-0 flex-col h-full p-4 bg-[#121212] transition-[width] duration-200 ${
-          isCollapsed ? 'md:w-[88px]' : 'md:w-[272px]'
+        className={`hidden md:flex shrink-0 flex-col h-full p-3 lg:p-4 bg-[#121212] transition-[width] duration-200 ${
+          isCollapsed ? 'md:w-[88px]' : 'md:w-[216px] lg:w-[252px] xl:w-[272px]'
         }`}
       >
         {sidebarContent(isCollapsed)}

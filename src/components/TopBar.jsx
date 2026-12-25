@@ -171,7 +171,7 @@ export default function TopBar({
                 onSearchChange(e.target.value);
                 if (!e.target.value.trim()) setHistoryOpen(true);
               }}
-              placeholder="What do you want to play?"
+              placeholder="Search songs, artists, podcasts"
               aria-label="Search songs, artists, or podcasts"
               className="input h-[40px] sm:h-[44px] pl-10 pr-9 text-body-md"
             />
@@ -395,7 +395,7 @@ export default function TopBar({
       {/* Quick Mobile Navigation Pills */}
       <nav
         aria-label="Mobile quick navigation"
-        className="flex md:hidden items-center gap-2 mt-2.5 overflow-x-auto pb-0.5 no-scrollbar max-w-full"
+        className="flex md:hidden items-center gap-2 mt-2.5 pr-8 overflow-x-auto pb-0.5 no-scrollbar max-w-full shelf-fade"
       >
         {[
           { id: 'home', label: 'Home', icon: Home },
@@ -412,7 +412,7 @@ export default function TopBar({
               key={tab.id}
               type="button"
               onClick={() => onNavigate({ type: tab.id })}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+              className={`flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                 isActive
                   ? 'bg-[#1ED760] text-[#000000]'
                   : 'bg-[#242424] text-[#B3B3B3] hover:text-white'

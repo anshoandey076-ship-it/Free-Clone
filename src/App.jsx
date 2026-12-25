@@ -2306,7 +2306,7 @@ return (
       />
 
       {/* Main 3-Column Shell: Collapsible Sidebar + Center View + Right Now Playing Panel */}
-      <div className="flex flex-1 min-h-0 pb-[136px] md:pb-[90px]">
+      <div className="flex flex-1 min-h-0 pb-[160px] md:pb-[92px]">
         <MemoSidebar
           activeView={activeView}
           onNavigate={handleNavigate}
