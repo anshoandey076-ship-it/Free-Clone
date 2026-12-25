@@ -302,10 +302,38 @@ const [syncError, setSyncError] = useState(null);
 
   useEffect(() => {
     if (user) return;
+
+    // Cap trackMap to prevent unbounded localStorage growth. Never remove:
+    // - songs the user has liked
+    // - songs in any playlist
+    // - songs currently in playback queue
+    // - the currently playing song (even if not in queue)
+    const MAX_TRACKS = 400;
+
+    const protectedIds = new Set();
+    // Liked songs
+    likedIds.forEach((id) => protectedIds.add(id));
+    // Songs in playlists
+    playlists.forEach((pl) => pl.songIds.forEach((id) => protectedIds.add(id)));
+    // Songs in queue
+    queue.forEach((song) => song && protectedIds.add(song.id));
+    // Current song
+    if (currentSong?.id) protectedIds.add(currentSong.id);
+
+    const allKeys = Object.keys(trackMap);
+    const excess = allKeys.length - Math.max(protectedIds.size, MAX_TRACKS);
+
+    if (excess > 0) {
+      // Find non-protected keys to drop (oldest first = from the beginning)
+      const unprotected = allKeys.filter((k) => !protectedIds.has(k));
+      const toRemove = unprotected.slice(0, excess);
+      toRemove.forEach((k) => delete trackMap[k]);
+    }
+
     try {
       localStorage.setItem(STORAGE_KEYS.TRACKS, JSON.stringify(trackMap));
     } catch {}
-  }, [trackMap, user]);
+  }, [trackMap, user, likedIds, playlists, queue, currentSong]);
 
   useEffect(() => {
     try {
