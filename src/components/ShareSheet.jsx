@@ -143,7 +143,11 @@ export default function ShareSheet({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/80 p-4 md:p-0" onClick={onClose}>
+    <div
+      data-overlay-modal="true"
+      className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/80 p-4 md:p-0"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -262,7 +266,7 @@ export default function ShareSheet({
 
           {/* QR Code Modal */}
           {qrCode && (
-            <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/90 p-4" onClick={() => setQrCode(null)}>
+            <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4" onClick={() => setQrCode(null)}>
               <div className="bg-[#1C1C1C] border border-[#7C7C7C]/30 rounded-md p-6 text-center max-w-sm w-full animate-fade-in" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-lg font-bold text-white">QR Code</h3>

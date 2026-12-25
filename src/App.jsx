@@ -2787,8 +2787,8 @@ return (
             onStartSleepTimer={startSleepTimer}
             onCancelSleepTimer={cancelSleepTimer}
             onSelectArtist={(id) => handleNavigate({ type: 'artist', id })}
-            onOpenEqualizer={() => { setPlayerMode('island'); openEqualizer(); }}
-            onShare={() => { setPlayerMode('island'); openShareSheet('track', currentSong); }}
+            onOpenEqualizer={openEqualizer}
+            onShare={() => openShareSheet('track', currentSong)}
           />
         </LazySuspense>
       )}

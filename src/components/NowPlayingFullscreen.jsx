@@ -17,6 +17,8 @@ import {
   SkipForward,
   Loader2,
   SlidersHorizontal,
+  Heart,
+  Check,
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
@@ -106,7 +108,10 @@ export default function NowPlayingFullscreen({
   }, [progressPct]);
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Escape') onCollapse();
+    if (e.key === 'Escape') {
+      if (document.querySelector('[data-overlay-modal="true"]')) return;
+      onCollapse();
+    }
     if (e.key === 'ArrowLeft') onSeek(currentTime - 5);
     if (e.key === 'ArrowRight') onSeek(currentTime + 5);
     if (e.key === 'ArrowUp') onVolumeChange(Math.min(1, volume + 0.05));
@@ -460,16 +465,31 @@ export default function NowPlayingFullscreen({
 
           {/* Secondary Controls */}
           <div className="flex items-center justify-center gap-4">
-            <LiquidHeartButton
-              active={isLiked}
+            <button
+              type="button"
               onClick={onToggleLike}
-              activeLabel="Unlike"
-              inactiveLabel="Like"
-              iconClassName="w-6 h-6"
-              className={`p-2 rounded-full transition-colors btn-lift btn-press btn-focus ${
-                isLiked ? 'text-[#1ED760] bg-[#1ED760]/10' : 'text-[#B3B3B3] hover:text-white hover:bg-white/10'
+              aria-label={isLiked ? 'Unlike' : 'Like'}
+              aria-pressed={isLiked}
+              title={isLiked ? 'Liked (click to unlike)' : 'Like'}
+              className={`relative w-10 h-10 flex items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] btn-lift btn-press btn-focus ${
+                isLiked
+                  ? 'bg-[#1ED760] text-[#000000] scale-105 shadow-[0_0_20px_rgba(30,215,96,0.45)]'
+                  : 'text-[#B3B3B3] hover:text-white hover:bg-white/10 scale-100'
               }`}
-            />
+            >
+              <span className="relative w-6 h-6 flex items-center justify-center" aria-hidden="true">
+                <Heart
+                  className={`w-6 h-6 absolute transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isLiked ? 'opacity-0 scale-50 -rotate-12' : 'opacity-100 scale-100 rotate-0'
+                  }`}
+                />
+                <Check
+                  className={`w-5 h-5 stroke-[3] absolute transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    isLiked ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-0 rotate-45'
+                  }`}
+                />
+              </span>
+            </button>
             <button
               onClick={onOpenEqualizer}
               className="p-2 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
