@@ -878,42 +878,45 @@ export default function AuthModal({
                   data-success={sendOtpFeedback.isSuccess || undefined}
                   onClick={() => {
                     const target = normalizeEmail(email);
-                    if (!target) {
-                      setError('Enter your email address first.');
+                    if (!target || !emailValid) {
+                      setError('Enter a valid email address first.');
                       emailRef.current?.focus?.();
                       return;
                     }
                     setError('');
                     sendOtpFeedback.run(() => beginOtpForEmail(target, 'signin'));
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1ED760]/10 hover:bg-[#1ED760]/20 border border-[#1ED760]/30 text-xs font-semibold text-[#1ED760] cursor-pointer btn-lift btn-press btn-focus"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-semibold text-white cursor-pointer btn-lift btn-press btn-focus"
                 >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>Send email code</span>
+                  <Mail className="w-3.5 h-3.5 text-[#1ED760]" />
+                  <span>Send code to email</span>
                 </button>
               )}
 
-              <div>
-                <SlideToLogin
-                  label={
-                    entry === 'demo'
-                      ? 'Slide to sign in'
-                      : mode === 'signup'
-                      ? 'Slide to create account'
-                      : 'Slide to sign in'
-                  }
-                  disabled={submitDisabled || googleLoading}
-                  disabledReason={disabledReason}
+              <MagneticButton containerRef={submitWrapRef} className="block w-full">
+                <ActionButton
+                  type="submit"
                   loading={loading}
                   success={transitioning}
-                  onComplete={() => handleSubmit({ preventDefault: () => {} })}
-                />
-                {submitDisabled && disabledReason && (
-                  <p className="mt-1.5 text-center text-[11px] text-[#B3B3B3]">
-                    {disabledReason}
-                  </p>
-                )}
-              </div>
+                  disabled={submitDisabled || googleLoading}
+                  disabledReason={disabledReason}
+                  className="mt-1"
+                >
+                  {loading
+                    ? entry === 'demo'
+                      ? 'Signing in…'
+                      : mode === 'signup'
+                        ? 'Creating account…'
+                        : 'Signing in…'
+                    : transitioning
+                      ? 'Welcome back'
+                      : entry === 'demo'
+                        ? 'Sign in'
+                        : mode === 'signup'
+                          ? 'Create Free Account'
+                          : 'Sign In'}
+                </ActionButton>
+              </MagneticButton>
             </form>
 
             {entry === 'email' && (
@@ -1050,17 +1053,19 @@ export default function AuthModal({
             </div>
 
             <div className="mt-3">
-              <ActionButton
-                type="button"
-                variant="secondary"
-                loading={otpSubmitting}
-                success={otpStatus === 'success'}
+              <SlideToLogin
+                label={otpStatus === 'success' ? 'Verified' : 'Slide to verify & sign in'}
                 disabled={!isCompleteOtp(otpCode)}
                 disabledReason={`Enter ${Math.max(0, 6 - otpCode.length)} more digit${6 - otpCode.length === 1 ? '' : 's'} to verify`}
-                onClick={() => verifyOtp()}
-              >
-                {otpStatus === 'success' ? 'Verified' : 'Verify code'}
-              </ActionButton>
+                loading={otpSubmitting}
+                success={otpStatus === 'success'}
+                onComplete={() => verifyOtp()}
+              />
+              {!isCompleteOtp(otpCode) && (
+                <p className="mt-1.5 text-center text-[11px] text-[#B3B3B3]">
+                  Enter {Math.max(0, 6 - otpCode.length)} more digit{6 - otpCode.length === 1 ? '' : 's'} to verify
+                </p>
+              )}
             </div>
 
             <button
