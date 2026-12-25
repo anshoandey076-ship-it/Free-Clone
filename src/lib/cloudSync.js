@@ -74,6 +74,8 @@ export function clearLibraryCache() {
   libraryCache.clear();
 }
 
+const TRACK_COLUMNS = 'song_id, title, artist, artist_id, album, duration, cover, genre';
+
 export async function fetchUserLibrary(userId) {
   if (!supabase || !userId) {
     throw new Error('Supabase client is not initialized.');
@@ -85,20 +87,23 @@ export async function fetchUserLibrary(userId) {
   const [likedRes, playlistsRes, playlistSongsRes] = await Promise.all([
     supabase
       .from('liked_songs')
-      .select('*')
+      .select(`${TRACK_COLUMNS}, created_at`)
       .eq('user_id', userId)
-      .order('created_at', { ascending: false }),
+      .order('created_at', { ascending: false })
+      .limit(1000),
     supabase
       .from('playlists')
-      .select('*')
+      .select('id, name, description, accent, created_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: true }),
+      .order('created_at', { ascending: true })
+      .limit(200),
     supabase
       .from('playlist_songs')
-      .select('*')
+      .select(`playlist_id, ${TRACK_COLUMNS}, position, added_at`)
       .eq('user_id', userId)
       .order('position', { ascending: true })
-      .order('added_at', { ascending: true }),
+      .order('added_at', { ascending: true })
+      .limit(2000),
   ]);
 
   throwIfError(likedRes.error, 'loading liked_songs');
@@ -181,7 +186,7 @@ export async function createCloudPlaylist(userId, playlist) {
   const { data, error } = await supabase
     .from('playlists')
     .insert(payload)
-    .select()
+    .select('id, name, description, accent')
     .single();
 throwIfError(error, 'creating playlist');
   invalidateLibraryCache(userId);
@@ -250,7 +255,7 @@ export async function updateCloudPlaylist(userId, playlistId, updates = {}) {
     .update(payload)
     .eq('user_id', userId)
     .eq('id', playlistId)
-    .select()
+    .select('id, name, description, accent')
     .single();
   throwIfError(error, 'updating playlist');
   invalidateLibraryCache(userId);
@@ -275,7 +280,7 @@ export async function reorderCloudPlaylistSongs(
 
   const { data: existing, error: selectError } = await supabase
     .from('playlist_songs')
-    .select('*')
+    .select(TRACK_COLUMNS)
     .eq('user_id', userId)
     .eq('playlist_id', playlistId);
   throwIfError(selectError, 'loading playlist songs');

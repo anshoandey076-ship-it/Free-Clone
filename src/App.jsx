@@ -1652,33 +1652,47 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
       if (songObj) cacheTracks([songObj]);
 
       const currentlyLiked = likedIds.includes(id);
-      const previousLikedIds = likedIds;
-      setLikedIds((prev) =>
-        currentlyLiked ? prev.filter((x) => x !== id) : [id, ...prev]
-      );
-      showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
+      const userId = user?.id;
+      const applyChange = () => {
+        setLikedIds((prev) =>
+          currentlyLiked ? prev.filter((x) => x !== id) : [id, ...prev.filter((x) => x !== id)]
+        );
+        showToast(currentlyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
+      };
 
-if (user?.id) {
-        setSyncStatus('syncing');
-        runOptimisticMutation({
-          applyOptimistic: () => {},
-          persist: () =>
-            currentlyLiked
-              ? removeLikedSong(user.id, id)
-              : addLikedSong(user.id, songObj || { id, title: 'Unknown Track' }),
-          rollback: () => setLikedIds(previousLikedIds),
-          onSuccess: () => {
-            setSyncStatus('synced');
-            setSyncError(null);
-          },
-          onError: (err) => {
-            setSyncStatus('error');
-            setSyncError(formatSyncError(err));
-          },
-        }).catch(() => {});
+      if (!userId) {
+        applyChange();
+        return;
       }
+
+      setSyncStatus('syncing');
+      runOptimisticMutation({
+        applyOptimistic: applyChange,
+        persist: () =>
+          currentlyLiked
+            ? removeLikedSong(userId, id)
+            : addLikedSong(userId, songObj || { id, title: 'Unknown Track' }),
+        rollback: () => {
+          setLikedIds((prev) =>
+            currentlyLiked
+              ? prev.includes(id)
+                ? prev
+                : [id, ...prev]
+              : prev.filter((x) => x !== id)
+          );
+        },
+        isStale: () => activeUserIdRef.current !== userId,
+        onSuccess: () => {
+          setSyncStatus('synced');
+          setSyncError(null);
+        },
+        onError: (err) => {
+          setSyncStatus('error');
+          setSyncError(formatSyncError(err));
+        },
+      }).catch(() => {});
     },
-    [trackMap, cacheTracks, likedIds, showToast, user]
+    [trackMap, cacheTracks, likedIds, showToast, user, formatSyncError]
   );
 
   const handleCreatePlaylist = ({ name, description, accent }) => {
@@ -1693,197 +1707,299 @@ if (user?.id) {
       accent,
       songIds: [],
     };
-    const previousPlaylists = playlists;
-    setPlaylists((prev) => [...prev, newPlaylist]);
-    setActiveView({ type: 'playlist', id: newPlaylist.id });
-    setSearchQuery('');
-    showToast(`Created playlist "${name}"`);
+    const userId = user?.id;
+    const applyCreate = () => {
+      setPlaylists((prev) => [...prev, newPlaylist]);
+      setActiveView({ type: 'playlist', id: newPlaylist.id });
+      setSearchQuery('');
+      showToast(`Created playlist "${name}"`);
+    };
 
-    if (user?.id) {
-      setSyncStatus('syncing');
-      createCloudPlaylist(user.id, newPlaylist)
-        .then((saved) => {
-          if (saved && saved.id !== tempId) {
-            setPlaylists((prev) =>
-              prev.map((pl) => (pl.id === tempId ? { ...saved, songIds: pl.songIds } : pl))
-            );
-            setActiveView((v) =>
-              v.type === 'playlist' && v.id === tempId
-                ? { type: 'playlist', id: saved.id }
-                : v
-            );
-          }
-          setSyncStatus('synced');
-          setSyncError(null);
-        })
-        .catch((err) => {
-          setPlaylists(previousPlaylists);
-          setActiveView({ type: 'library' });
-          setSyncStatus('error');
-          setSyncError(formatSyncError(err));
-        });
+    if (!userId) {
+      applyCreate();
+      return;
     }
+
+    let savedPlaylist = null;
+    setSyncStatus('syncing');
+    runOptimisticMutation({
+      applyOptimistic: applyCreate,
+      persist: async () => {
+        savedPlaylist = await createCloudPlaylist(userId, newPlaylist);
+      },
+      rollback: () => {
+        setPlaylists((prev) => prev.filter((pl) => pl.id !== tempId));
+        setActiveView((v) =>
+          v.type === 'playlist' && v.id === tempId ? { type: 'library' } : v
+        );
+      },
+      isStale: () => activeUserIdRef.current !== userId,
+      onSuccess: () => {
+        if (savedPlaylist && savedPlaylist.id !== tempId) {
+          setPlaylists((prev) =>
+            prev.map((pl) =>
+              pl.id === tempId ? { ...savedPlaylist, songIds: pl.songIds } : pl
+            )
+          );
+          setActiveView((v) =>
+            v.type === 'playlist' && v.id === tempId
+              ? { type: 'playlist', id: savedPlaylist.id }
+              : v
+          );
+        }
+        setSyncStatus('synced');
+        setSyncError(null);
+      },
+      onError: (err) => {
+        setSyncStatus('error');
+        setSyncError(formatSyncError(err));
+      },
+    }).catch(() => {});
   };
 
- const handleAddToPlaylist = useCallback(
+  const handleAddToPlaylist = useCallback(
     (playlistId, songOrId) => {
       const songObj = typeof songOrId === 'object' ? songOrId : trackMap[songOrId];
       const songId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
       if (!songId) return;
       if (songObj) cacheTracks([songObj]);
       const playlist = playlists.find((pl) => pl.id === playlistId);
-      const position = playlist?.songIds?.length || 0;
-      const previousPlaylists = playlists;
-      setPlaylists((prev) =>
-        prev.map((pl) =>
-          pl.id === playlistId && !pl.songIds.includes(songId)
-            ? { ...pl, songIds: [...pl.songIds, songId] }
-            : pl
-        )
-      );
-      showToast('Added track to playlist');
+      if (!playlist) return;
+      const alreadyPresent = playlist.songIds.includes(songId);
+      const position = playlist.songIds.length;
+      const userId = user?.id;
 
-      if (user?.id) {
-        setSyncStatus('syncing');
-        runOptimisticMutation({
-          applyOptimistic: () => {},
-          persist: () =>
-            addSongToCloudPlaylist(
-              user.id,
-              playlistId,
-              songObj || { id: songId, title: 'Unknown Track' },
-              position
-            ),
-          rollback: () => setPlaylists(previousPlaylists),
-          onSuccess: () => {
-            setSyncStatus('synced');
-            setSyncError(null);
-          },
-          onError: (err) => {
-            setPlaylists(previousPlaylists);
-            setSyncStatus('error');
-            setSyncError(formatSyncError(err));
-          },
-        }).catch(() => {});
-      }
-    },
-    [trackMap, cacheTracks, playlists, showToast, user]
-  );
-
-  const handleRemoveFromPlaylist = useCallback(
-    (playlistId, songId) => {
-      const previousPlaylists = playlists;
-      setPlaylists((prev) =>
-        prev.map((pl) =>
-          pl.id === playlistId
-            ? { ...pl, songIds: pl.songIds.filter((id) => id !== songId) }
-            : pl
-        )
-      );
-      const targetPlaylist = playlists.find((pl) => pl.id === playlistId);
-      const removedIdx = targetPlaylist ? targetPlaylist.songIds.indexOf(songId) : -1;
-      const removedSong = trackMap[songId];
-      showToast('Removed track from playlist', {
-        actionLabel: 'Undo',
-        duration: 5000,
-        onAction: () => {
+      const applyAdd = () => {
+        if (!alreadyPresent) {
           setPlaylists((prev) =>
-            prev.map((pl) => {
-              if (pl.id !== playlistId || pl.songIds.includes(songId)) return pl;
-              const nextIds = [...pl.songIds];
-              const insertAt = removedIdx >= 0 ? Math.min(removedIdx, nextIds.length) : nextIds.length;
-              nextIds.splice(insertAt, 0, songId);
-              return { ...pl, songIds: nextIds };
-            })
+            prev.map((pl) =>
+              pl.id === playlistId && !pl.songIds.includes(songId)
+                ? { ...pl, songIds: [...pl.songIds, songId] }
+                : pl
+            )
           );
-          if (user?.id && removedSong) {
-            addSongToCloudPlaylist(user.id, playlistId, removedSong, Math.max(0, removedIdx)).catch(() => {});
-          }
-        },
-      });
+        }
+        showToast(alreadyPresent ? 'Track already in playlist' : 'Added track to playlist');
+      };
 
-      if (user?.id) {
-        setSyncStatus('syncing');
-        runOptimisticMutation({
-          applyOptimistic: () => {},
-          persist: () => removeSongFromCloudPlaylist(user.id, playlistId, songId),
-          rollback: () => setPlaylists(previousPlaylists),
-          onSuccess: () => {
-            setSyncStatus('synced');
-            setSyncError(null);
-          },
-          onError: (err) => {
-            setPlaylists(previousPlaylists);
-            setSyncStatus('error');
-            setSyncError(formatSyncError(err));
-          },
-        }).catch(() => {});
+      if (!userId || alreadyPresent) {
+        applyAdd();
+        return;
       }
-    },
-    [playlists, trackMap, showToast, user]
-  );
 
-  const handleUpdatePlaylist = useCallback(
-    (playlistId, updates) => {
-      const previousPlaylists = playlists;
-      setPlaylists((prev) =>
-        prev.map((pl) => (pl.id === playlistId ? { ...pl, ...updates } : pl))
-      );
-      showToast('Playlist updated');
-
-      if (!user?.id) return;
       setSyncStatus('syncing');
       runOptimisticMutation({
-        applyOptimistic: () => {},
-        persist: () => updateCloudPlaylist(user.id, playlistId, updates),
-        rollback: () => setPlaylists(previousPlaylists),
+        applyOptimistic: applyAdd,
+        persist: () =>
+          addSongToCloudPlaylist(
+            userId,
+            playlistId,
+            songObj || { id: songId, title: 'Unknown Track' },
+            position
+          ),
+        rollback: () => {
+          setPlaylists((prev) =>
+            prev.map((pl) =>
+              pl.id === playlistId
+                ? { ...pl, songIds: pl.songIds.filter((id) => id !== songId) }
+                : pl
+            )
+          );
+        },
+        isStale: () => activeUserIdRef.current !== userId,
         onSuccess: () => {
           setSyncStatus('synced');
           setSyncError(null);
         },
         onError: (err) => {
-          setPlaylists(previousPlaylists);
           setSyncStatus('error');
           setSyncError(formatSyncError(err));
         },
       }).catch(() => {});
     },
-    [playlists, showToast, user]
+    [trackMap, cacheTracks, playlists, showToast, user, formatSyncError]
+  );
+
+  const handleRemoveFromPlaylist = useCallback(
+    (playlistId, songId) => {
+      const targetPlaylist = playlists.find((pl) => pl.id === playlistId);
+      const removedIdx = targetPlaylist ? targetPlaylist.songIds.indexOf(songId) : -1;
+      if (removedIdx === -1) return;
+      const removedSong = trackMap[songId];
+      const userId = user?.id;
+
+      const restoreSong = () => {
+        setPlaylists((prev) =>
+          prev.map((pl) => {
+            if (pl.id !== playlistId || pl.songIds.includes(songId)) return pl;
+            const nextIds = [...pl.songIds];
+            const insertAt = Math.min(removedIdx, nextIds.length);
+            nextIds.splice(insertAt, 0, songId);
+            return { ...pl, songIds: nextIds };
+          })
+        );
+      };
+
+      const applyRemove = () => {
+        setPlaylists((prev) =>
+          prev.map((pl) =>
+            pl.id === playlistId
+              ? { ...pl, songIds: pl.songIds.filter((id) => id !== songId) }
+              : pl
+          )
+        );
+        showToast('Removed track from playlist', {
+          actionLabel: 'Undo',
+          duration: 5000,
+          onAction: () => {
+            if (!userId || !removedSong) {
+              restoreSong();
+              return;
+            }
+            setSyncStatus('syncing');
+            runOptimisticMutation({
+              applyOptimistic: restoreSong,
+              persist: () =>
+                addSongToCloudPlaylist(userId, playlistId, removedSong, Math.max(0, removedIdx)),
+              rollback: () => {
+                setPlaylists((prev) =>
+                  prev.map((pl) =>
+                    pl.id === playlistId
+                      ? { ...pl, songIds: pl.songIds.filter((id) => id !== songId) }
+                      : pl
+                  )
+                );
+              },
+              isStale: () => activeUserIdRef.current !== userId,
+              onSuccess: () => {
+                setSyncStatus('synced');
+                setSyncError(null);
+              },
+              onError: (err) => {
+                setSyncStatus('error');
+                setSyncError(formatSyncError(err));
+              },
+            }).catch(() => {});
+          },
+        });
+      };
+
+      if (!userId) {
+        applyRemove();
+        return;
+      }
+
+      setSyncStatus('syncing');
+      runOptimisticMutation({
+        applyOptimistic: applyRemove,
+        persist: () => removeSongFromCloudPlaylist(userId, playlistId, songId),
+        rollback: restoreSong,
+        isStale: () => activeUserIdRef.current !== userId,
+        onSuccess: () => {
+          setSyncStatus('synced');
+          setSyncError(null);
+        },
+        onError: (err) => {
+          setSyncStatus('error');
+          setSyncError(formatSyncError(err));
+        },
+      }).catch(() => {});
+    },
+    [playlists, trackMap, showToast, user, formatSyncError]
+  );
+
+  const handleUpdatePlaylist = useCallback(
+    (playlistId, updates) => {
+      const existing = playlists.find((pl) => pl.id === playlistId);
+      if (!existing) return;
+      const previousFields = {
+        name: existing.name,
+        description: existing.description,
+        accent: existing.accent,
+      };
+      const userId = user?.id;
+
+      const applyUpdate = () => {
+        setPlaylists((prev) =>
+          prev.map((pl) => (pl.id === playlistId ? { ...pl, ...updates } : pl))
+        );
+        showToast('Playlist updated');
+      };
+
+      if (!userId) {
+        applyUpdate();
+        return;
+      }
+
+      setSyncStatus('syncing');
+      runOptimisticMutation({
+        applyOptimistic: applyUpdate,
+        persist: () => updateCloudPlaylist(userId, playlistId, updates),
+        rollback: () => {
+          setPlaylists((prev) =>
+            prev.map((pl) => (pl.id === playlistId ? { ...pl, ...previousFields } : pl))
+          );
+        },
+        isStale: () => activeUserIdRef.current !== userId,
+        onSuccess: () => {
+          setSyncStatus('synced');
+          setSyncError(null);
+        },
+        onError: (err) => {
+          setSyncStatus('error');
+          setSyncError(formatSyncError(err));
+        },
+      }).catch(() => {});
+    },
+    [playlists, showToast, user, formatSyncError]
   );
 
   const handleReorderPlaylistTrack = useCallback(
     (playlistId, fromIdx, toIdx) => {
       const playlist = playlists.find((pl) => pl.id === playlistId);
       if (!playlist) return;
-      const nextIds = moveItem(playlist.songIds, fromIdx, toIdx);
-      if (nextIds === playlist.songIds) return;
+      const previousSongIds = playlist.songIds;
+      const nextIds = moveItem(previousSongIds, fromIdx, toIdx);
+      if (nextIds === previousSongIds) return;
+      const userId = user?.id;
 
-      const previousPlaylists = playlists;
-      setPlaylists((prev) =>
-        prev.map((pl) =>
-          pl.id === playlistId ? { ...pl, songIds: nextIds } : pl
-        )
-      );
-      showToast('Playlist reordered');
+      const applyReorder = () => {
+        setPlaylists((prev) =>
+          prev.map((pl) =>
+            pl.id === playlistId ? { ...pl, songIds: nextIds } : pl
+          )
+        );
+        showToast('Playlist reordered');
+      };
 
-      if (!user?.id) return;
+      if (!userId) {
+        applyReorder();
+        return;
+      }
+
       setSyncStatus('syncing');
       runOptimisticMutation({
-        applyOptimistic: () => {},
-        persist: () => reorderCloudPlaylistSongs(user.id, playlistId, nextIds, trackMap),
-        rollback: () => setPlaylists(previousPlaylists),
+        applyOptimistic: applyReorder,
+        persist: () => reorderCloudPlaylistSongs(userId, playlistId, nextIds, trackMap),
+        rollback: () => {
+          setPlaylists((prev) =>
+            prev.map((pl) =>
+              pl.id === playlistId ? { ...pl, songIds: previousSongIds } : pl
+            )
+          );
+        },
+        isStale: () => activeUserIdRef.current !== userId,
         onSuccess: () => {
           setSyncStatus('synced');
           setSyncError(null);
         },
         onError: (err) => {
-          setPlaylists(previousPlaylists);
           setSyncStatus('error');
           setSyncError(formatSyncError(err));
         },
       }).catch(() => {});
     },
-    [playlists, showToast, user, trackMap]
+    [playlists, showToast, user, trackMap, formatSyncError]
   );
 
   const handleToggleFollowArtist = useCallback(
@@ -1934,26 +2050,45 @@ if (user?.id) {
 
   const handleDeletePlaylist = useCallback(
     (playlistId) => {
-      const previousPlaylists = playlists;
-      const removed = playlists.find((pl) => pl.id === playlistId);
-      setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
-      showToast(removed ? `Deleted "${removed.name}"` : 'Playlist deleted');
+      const removedIndex = playlists.findIndex((pl) => pl.id === playlistId);
+      if (removedIndex === -1) return;
+      const removed = playlists[removedIndex];
+      const userId = user?.id;
 
-      if (user?.id) {
-        setSyncStatus('syncing');
-        deleteCloudPlaylist(user.id, playlistId)
-          .then(() => {
-            setSyncStatus('synced');
-            setSyncError(null);
-          })
-          .catch((err) => {
-            setPlaylists(previousPlaylists);
-            setSyncStatus('error');
-            setSyncError(formatSyncError(err));
-          });
+      const applyDelete = () => {
+        setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
+        showToast(removed ? `Deleted "${removed.name}"` : 'Playlist deleted');
+      };
+
+      if (!userId) {
+        applyDelete();
+        return;
       }
+
+      setSyncStatus('syncing');
+      runOptimisticMutation({
+        applyOptimistic: applyDelete,
+        persist: () => deleteCloudPlaylist(userId, playlistId),
+        rollback: () => {
+          setPlaylists((prev) => {
+            if (prev.some((pl) => pl.id === playlistId)) return prev;
+            const next = [...prev];
+            next.splice(Math.min(removedIndex, next.length), 0, removed);
+            return next;
+          });
+        },
+        isStale: () => activeUserIdRef.current !== userId,
+        onSuccess: () => {
+          setSyncStatus('synced');
+          setSyncError(null);
+        },
+        onError: (err) => {
+          setSyncStatus('error');
+          setSyncError(formatSyncError(err));
+        },
+      }).catch(() => {});
     },
-    [playlists, showToast, user]
+    [playlists, showToast, user, formatSyncError]
   );
 
   const handleCycleRepeat = useCallback(() => {
