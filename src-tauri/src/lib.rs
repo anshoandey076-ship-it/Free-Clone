@@ -42,6 +42,12 @@ impl AudioUrlCache {
         None
     }
 
+    fn remove(&self, video_id: &str) {
+        if let Ok(mut map) = self.0.lock() {
+            map.remove(video_id);
+        }
+    }
+
     fn insert(&self, video_id: String, result: AudioResult) {
         if let Ok(mut map) = self.0.lock() {
             if map.len() >= AUDIO_URL_CACHE_MAX_ENTRIES {
@@ -237,6 +243,9 @@ fn run_ytdlp_attempt(
         "--no-warnings",
         "--no-playlist",
         "--skip-download",
+        "--no-check-formats",
+        "--socket-timeout",
+        "8",
         "--dump-single-json",
         "-f",
         "140/bestaudio[protocol=https][ext=m4a][acodec^=mp4a]/bestaudio[protocol=https][ext=m4a]/bestaudio[protocol=https][ext=webm]/bestaudio[protocol^=http][protocol!*=m3u8][protocol!*=dash]/18/best[protocol=https][ext=mp4]",
@@ -324,11 +333,11 @@ async fn get_audio_url(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let watch_url = format!("https://www.youtube.com/watch?v={}", id_for_task);
 
-        // 1. Prefer android_vr / android / web_embedded / tv clients which emit
-        //    direct HTTPS audio/progressive URLs playable in WebView2 without HLS/DASH.
+        // 1. Prefer tv / web_embedded / mweb / android clients (matches server/musicApi.js)
+        //    which emit direct HTTPS audio URLs compatible with WebView2 without HLS/DASH.
         let primary_args = [
             "--extractor-args",
-            "youtube:player_client=android_vr,android,web_embedded,tv",
+            "youtube:player_client=tv,web_embedded,mweb,android",
         ];
         match run_ytdlp_attempt(&ytdlp_path, &watch_url, &primary_args) {
             Ok(res) => Ok(res),
@@ -344,6 +353,14 @@ async fn get_audio_url(
 
     cache.insert(clean_id, result.clone());
     Ok(result)
+}
+
+#[tauri::command]
+fn invalidate_audio_url(cache: tauri::State<'_, AudioUrlCache>, video_id: String) {
+    let clean_id = video_id.trim();
+    if !clean_id.is_empty() {
+        cache.remove(clean_id);
+    }
 }
 
 fn should_spawn_local_backend() -> bool {
@@ -423,7 +440,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(BackendProcess(Mutex::new(None)))
         .manage(AudioUrlCache::default())
-        .invoke_handler(tauri::generate_handler![get_audio_url])
+        .invoke_handler(tauri::generate_handler![get_audio_url, invalidate_audio_url])
         .setup(|app| {
             // 1. Start the standalone Node/Express audio backend automatically
             if let Some(child) = spawn_audio_backend(app) {

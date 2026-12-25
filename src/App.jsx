@@ -1,7 +1,18 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { INITIAL_PLAYLISTS } from './data/musicData';
 import { supabase } from './lib/supabase';
-import { apiUrl, apiRequest, COLD_START_TIMEOUT_MS, fetchAudioInfo, fallbackAudioUrl, getCachedSearch, warmUpApi } from './lib/api';
+import {
+  apiUrl,
+  apiRequest,
+  COLD_START_TIMEOUT_MS,
+  fetchAudioInfo,
+  fallbackAudioUrl,
+  getCachedSearch,
+  invalidateNativeAudioUrl,
+  prefetchAudioInfo,
+  warmUpApi,
+} from './lib/api';
 import {
   fetchUserLibrary,
   mergeGuestDataIntoCloud,
@@ -1055,7 +1066,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
 
         try {
           await startAudioElement(streamTarget, sourceLabel, attempt, {
-            timeoutMs: 10000,
+            timeoutMs: isDirectStream ? 6000 : 10000,
             isFallback: false,
           });
         } catch (playErr) {
@@ -1066,6 +1077,7 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
           attempt.directError = formatAudioDiag(sourceLabel, streamTarget, audio, directReason, playErr);
           const proxyUrl = song.type !== 'episode' ? fallbackAudioUrl(song.id) : '';
           if (attempt.isDirect && !attempt.fellBack && proxyUrl && streamTarget !== proxyUrl) {
+            invalidateNativeAudioUrl(song.id);
             console.warn('[VibeStream] Direct audio URL failed, falling back to /api/audio:', attempt.directError);
             attempt.fellBack = true;
             attempt.isDirect = false;
@@ -1118,6 +1130,20 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     },
     [cacheTracks, episodeProgress, prefs.playbackRate, recordRecentlyPlayed]
   );
+
+  // Prefetch the next track's native audio URL in the background once playback is active
+  // so track transitions in the desktop .exe don't stall on a cold yt-dlp subprocess.
+  useEffect(() => {
+    if (!isPlaying || queue.length <= 1 || isShuffle) return;
+    const nextIdx = currentIndex + 1;
+    const nextTrack =
+      nextIdx < queue.length ? queue[nextIdx] : repeatMode === 'all' ? queue[0] : null;
+    if (!nextTrack?.id || nextTrack.type === 'episode') return;
+    const timer = window.setTimeout(() => {
+      prefetchAudioInfo(nextTrack.id);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, queue, currentIndex, isShuffle, repeatMode]);
 
   const handleTogglePlay = useCallback(async () => {
     const audio = audioRef.current;
@@ -1436,7 +1462,6 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     () => setSidebarCollapsed((c) => !c),
     []
   );
-  const openAuthModal = useCallback(() => handleNavigate({ type: 'login' }), [handleNavigate]);
   const openEqualizer = useCallback(() => {
     setEqualizerMounted(true);
     setEqualizerOpen(true);
@@ -1538,6 +1563,10 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
     });
   }, [playerMode]);
 
+  const openAuthModal = useCallback(
+    () => handleNavigate({ type: 'login' }),
+    [handleNavigate]
+  );
   const handleSelectArtist = useCallback(
     (id) => handleNavigate({ type: 'artist', id }),
     [handleNavigate]
@@ -2161,7 +2190,6 @@ return (
         ref={audioRef}
         preload="auto"
         playsInline
-        referrerPolicy="no-referrer"
         x-webkit-airplay="allow"
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
@@ -2265,6 +2293,7 @@ return (
             }
             const resumeTime = el.currentTime || 0;
             const proxyUrl = fallbackAudioUrl(attempt.song.id);
+            invalidateNativeAudioUrl(attempt.song.id);
             console.warn('[VibeStream] Direct audio stream errored, falling back to /api/audio');
             setIsLoadingAudio(true);
             setAudioError(null);

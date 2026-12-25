@@ -72,6 +72,48 @@ function getNativeAudioExtractor() {
   return null;
 }
 
+const nativeInFlight = new Map(); // songId => Promise
+
+function callNativeAudioExtractor(extractor, songId) {
+  const existing = nativeInFlight.get(songId);
+  if (existing) return existing;
+  const promise = Promise.resolve()
+    .then(() => extractor.getAudioUrl(songId))
+    .finally(() => {
+      if (nativeInFlight.get(songId) === promise) {
+        nativeInFlight.delete(songId);
+      }
+    });
+  nativeInFlight.set(songId, promise);
+  return promise;
+}
+
+/**
+ * Best-effort eviction of a cached native audio URL (e.g. after WebView2
+ * rejects a googlevideo.com URL with mediaCode=4) so Retry fetches a fresh one.
+ */
+export function invalidateNativeAudioUrl(songId) {
+  if (!songId || typeof window === 'undefined') return;
+  const invoke = window.__TAURI_INTERNALS__?.invoke || window.__TAURI__?.core?.invoke;
+  if (typeof invoke !== 'function') return;
+  try {
+    Promise.resolve(invoke('invalidate_audio_url', { videoId: songId })).catch(() => {});
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Silently warm the native audio URL cache (e.g. next track in queue) so
+ * transitions don't block on a cold yt-dlp subprocess.
+ */
+export function prefetchAudioInfo(songId) {
+  if (!songId) return;
+  const nativeExtractor = getNativeAudioExtractor();
+  if (!nativeExtractor) return;
+  callNativeAudioExtractor(nativeExtractor, songId).catch(() => {});
+}
+
 export const API_BASE = detectDefaultBase();
 export const COLD_START_TIMEOUT_MS = 25000;
 
@@ -344,19 +386,27 @@ export async function apiRequest(input, opts = {}) {
       return cached.data;
     }
     if (cached && Date.now() < cached.expiry + STALE_GRACE_MS) {
+      if (!skipDedup && inFlight.has(key)) {
+        // A revalidation is already running. Hand back its promise so a
+        // subsequent caller gets the fresh value as soon as it lands, rather
+        // than the stale snapshot. Fall back to stale data if it fails.
+        const pending = inFlight.get(key);
+        if (typeof opts.onFresh === 'function') {
+          pending.then((fresh) => opts.onFresh(fresh)).catch(() => {});
+        }
+        return pending.then((fresh) => fresh).catch(() => cached.data);
+      }
       if (!skipDedup) {
-        const bgPromise = inFlight.has(key)
-          ? inFlight.get(key)
-          : buildRequest({
-              key,
-              url,
-              method,
-              body,
-              opts: { ...opts, signal: undefined, skipDedup: false },
-              init,
-              ttl,
-              cacheable: true,
-            });
+        const bgPromise = buildRequest({
+          key,
+          url,
+          method,
+          body,
+          opts: { ...opts, signal: undefined, skipDedup: false },
+          init,
+          ttl,
+          cacheable: true,
+        });
         if (typeof opts.onFresh === 'function') {
           bgPromise.then((fresh) => opts.onFresh(fresh)).catch(() => {});
         }
@@ -402,7 +452,7 @@ export async function fetchAudioInfo(
       abortErr.name = 'AbortError';
       throw abortErr;
     }
-    const data = await nativeExtractor.getAudioUrl(songId);
+    const data = await callNativeAudioExtractor(nativeExtractor, songId);
     if (!data?.url) {
       throw new Error(`${nativeExtractor.source} did not return a valid audio URL.`);
     }
