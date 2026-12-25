@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMusicApiMiddleware } from './musicApi.js';
@@ -48,6 +49,10 @@ app.use(createMusicApiMiddleware());
 // Optional: serve built frontend when SERVE_STATIC=true
 if (process.env.SERVE_STATIC === 'true') {
   const distDir = path.join(rootDir, 'dist');
+
+  // Gzip compression for static assets
+  app.use(compression());
+
   app.use((req, res, next) => {
     if (req.method !== 'GET') return next();
     const pathname = req.path;
