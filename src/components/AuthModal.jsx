@@ -42,58 +42,66 @@ function Mascot({ typing, revealed }) {
       aria-hidden="true"
       className={`auth-mascot ${typing ? 'is-typing' : ''} ${revealed ? 'is-revealed' : ''}`}
     >
-      <svg viewBox="0 0 96 96" className="w-[76px] h-[76px]" fill="none">
+      <svg viewBox="0 0 112 112" className="w-28 h-28" fill="none">
         {/* VibeStream studio headphone arc */}
         <path
-          d="M17 50v-6a31 31 0 0 1 62 0v6"
+          d="M19 58v-7a37 37 0 0 1 74 0v7"
           stroke="#1ED760"
-          strokeWidth="2.5"
+          strokeWidth="3"
           strokeLinecap="round"
         />
-        <rect x="12" y="45" width="7" height="14" rx="3.5" fill="#1ED760" />
-        <rect x="77" y="45" width="7" height="14" rx="3.5" fill="#1ED760" />
+        <rect x="13" y="52" width="8" height="17" rx="4" fill="#1ED760" />
+        <rect x="91" y="52" width="8" height="17" rx="4" fill="#1ED760" />
 
-        {/* Panda ears */}
-        <circle cx="26" cy="26" r="11" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
-        <circle cx="70" cy="26" r="11" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
-        <circle cx="26" cy="26" r="5" fill="#2A2A2A" />
-        <circle cx="70" cy="26" r="5" fill="#2A2A2A" />
+        {/* Big panda ears */}
+        <circle cx="30" cy="29" r="13" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
+        <circle cx="82" cy="29" r="13" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
+        <circle cx="30" cy="29" r="6" fill="#2C2C2C" />
+        <circle cx="82" cy="29" r="6" fill="#2C2C2C" />
 
-        {/* Warm listening-room off-white panda face */}
-        <ellipse cx="48" cy="53" rx="29" ry="26" fill="#F2F2F0" stroke="#121212" strokeWidth="2" />
+        {/* Chubby warm off-white panda face */}
+        <ellipse cx="56" cy="61" rx="34" ry="30" fill="#F2F2F0" stroke="#121212" strokeWidth="2" />
 
         {/* Panda eye patches */}
-        <ellipse cx="36" cy="49" rx="8.5" ry="10" transform="rotate(-12 36 49)" fill="#1C1C1C" />
-        <ellipse cx="60" cy="49" rx="8.5" ry="10" transform="rotate(12 60 49)" fill="#1C1C1C" />
+        <ellipse cx="42" cy="56" rx="10" ry="11.5" transform="rotate(-12 42 56)" fill="#1C1C1C" />
+        <ellipse cx="70" cy="56" rx="10" ry="11.5" transform="rotate(12 70 56)" fill="#1C1C1C" />
 
         {/* Expressive eyes */}
         <g className="auth-mascot__eye auth-mascot__eye--left">
-          <circle cx="37" cy="48.5" r="3.6" fill="#FFFFFF" />
-          <circle cx="37.5" cy="48.5" r="1.8" fill="#121212" />
+          <circle cx="43" cy="55.5" r="4.2" fill="#FFFFFF" />
+          <circle cx="43.6" cy="55.5" r="2.1" fill="#121212" />
+          <circle cx="44.4" cy="54.5" r="0.9" fill="#FFFFFF" />
         </g>
         <g className="auth-mascot__eye auth-mascot__eye--right">
-          <circle cx="59" cy="48.5" r="3.6" fill="#FFFFFF" />
-          <circle cx="58.5" cy="48.5" r="1.8" fill="#121212" />
+          <circle cx="69" cy="55.5" r="4.2" fill="#FFFFFF" />
+          <circle cx="68.4" cy="55.5" r="2.1" fill="#121212" />
+          <circle cx="69.2" cy="54.5" r="0.9" fill="#FFFFFF" />
         </g>
 
         {/* Nose & calm smile */}
-        <ellipse cx="48" cy="57.5" rx="4" ry="2.6" fill="#1C1C1C" />
+        <ellipse cx="56" cy="66.5" rx="4.6" ry="3" fill="#1C1C1C" />
         <path
-          d="M43 62.5c2 2 3.3 2 5 0c1.7 2 3 2 5 0"
+          d="M50 72.5c2.4 2.4 4 2.4 6 0c2 2.4 3.6 2.4 6 0"
           stroke="#1C1C1C"
-          strokeWidth="1.9"
+          strokeWidth="2.1"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
 
-        {/* Big panda paws covering eyes on password entry, peeking on Show */}
+        {/* Big panda hands/paws covering both eyes during password entry */}
         <g className="auth-mascot__paw auth-mascot__paw--left">
-          <ellipse cx="35" cy="49" rx="11.5" ry="10" transform="rotate(-8 35 49)" fill="#1E1E1E" stroke="#121212" strokeWidth="1.8" />
-          <ellipse cx="35" cy="52" rx="4" ry="2.8" fill="#303030" />
+          <ellipse cx="40" cy="56" rx="14.5" ry="12.5" transform="rotate(-8 40 56)" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
+          <circle cx="34" cy="53" r="2.4" fill="#343434" />
+          <circle cx="40" cy="51" r="2.4" fill="#343434" />
+          <circle cx="46" cy="53" r="2.4" fill="#343434" />
+          <ellipse cx="40" cy="60" rx="5.2" ry="3.5" fill="#343434" />
         </g>
         <g className="auth-mascot__paw auth-mascot__paw--right">
-          <ellipse cx="61" cy="49" rx="11.5" ry="10" transform="rotate(8 61 49)" fill="#1E1E1E" stroke="#121212" strokeWidth="1.8" />
-          <ellipse cx="61" cy="52" rx="4" ry="2.8" fill="#303030" />
+          <ellipse cx="72" cy="56" rx="14.5" ry="12.5" transform="rotate(8 72 56)" fill="#1E1E1E" stroke="#121212" strokeWidth="2" />
+          <circle cx="66" cy="53" r="2.4" fill="#343434" />
+          <circle cx="72" cy="51" r="2.4" fill="#343434" />
+          <circle cx="78" cy="53" r="2.4" fill="#343434" />
+          <ellipse cx="72" cy="60" rx="5.2" ry="3.5" fill="#343434" />
         </g>
       </svg>
     </div>
