@@ -877,12 +877,10 @@
     isolation: isolate;
     padding: 16px;
     border-radius: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     background:
-      radial-gradient(circle at 12% 0%, rgba(30, 215, 96, 0.18), transparent 52%),
-      radial-gradient(circle at 88% 100%, rgba(56, 189, 248, 0.15), transparent 54%),
-      radial-gradient(circle at 80% 10%, rgba(168, 85, 247, 0.12), transparent 46%),
-      linear-gradient(145deg, #16181c 0%, #101215 100%);
+      radial-gradient(circle at 85% 0%, rgba(30, 215, 96, 0.12), transparent 52%),
+      linear-gradient(160deg, #1a1a1a 0%, #121212 100%);
   }
 
   .otp-field {
@@ -1114,10 +1112,17 @@
 
   .action-button:disabled,
   .action-button.is-disabled {
-    opacity: 0.55;
+    opacity: 0.72;
     cursor: not-allowed;
     transform: none !important;
     pointer-events: none;
+  }
+  .action-button--primary:disabled,
+  .action-button--primary.is-disabled {
+    background: #242424;
+    color: #9e9e9e;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    opacity: 1;
   }
 
   .action-button.is-loading {

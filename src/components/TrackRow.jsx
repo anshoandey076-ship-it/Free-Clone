@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Pause, Trash2, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Play, Pause, Trash2, Loader2, ArrowUp, ArrowDown, GripVertical } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import SongContextMenu from './SongContextMenu';
@@ -25,15 +25,29 @@ export default function TrackRow({
   onOpenCreatePlaylist,
   onMoveUp,
   onMoveDown,
+  draggable = false,
+  isDragging = false,
+  isDragOver = false,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }) {
   return (
     <div
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
       onClick={() => onPlayToggle(song)}
       className={`group grid grid-cols-[28px_1fr_auto] sm:grid-cols-[36px_1.5fr_1fr_auto] items-center gap-3 px-2.5 py-1.5 rounded-md transition-colors cursor-pointer border ${
-        isCurrent
+        isDragOver
+          ? 'border-[#1ED760] bg-[#1ED760]/10'
+          : isCurrent
           ? 'bg-[#242424] text-white border-[#1ED760]/30 shadow-[inset_2px_0_0_0_#1ED760]'
           : 'border-transparent hover:bg-[#242424]'
-      }`}
+      } ${isDragging ? 'opacity-50' : ''}`}
     >
       {/* Index / Play toggle / Equalizer */}
       <div className="flex items-center justify-center text-sm text-[#B3B3B3]">
@@ -147,6 +161,16 @@ export default function TrackRow({
             title="Add to playlist"
             className="p-1.5"
           />
+        )}
+
+        {draggable && (
+          <span
+            className="hidden sm:inline-flex text-[#7C7C7C] group-hover:text-[#B3B3B3] cursor-grab active:cursor-grabbing"
+            title="Drag to reorder"
+            aria-hidden="true"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
+          </span>
         )}
 
         {onMoveUp && (

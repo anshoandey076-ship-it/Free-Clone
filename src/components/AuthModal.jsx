@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
-  Cloud,
+  AudioLines,
   AlertCircle,
   ArrowLeft,
   Volume2,
@@ -588,9 +588,9 @@ export default function AuthModal({
           <div className="flex items-start gap-3">
             <Mascot typing={passwordFocused && password.length > 0} revealed={revealed} />
             <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1ED760] bg-[#242424] px-2.5 py-1 rounded-full mb-2">
-                <Cloud className="w-3 h-3" />
-                <span>Free Cloud Sync</span>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1ED760] bg-[#242424] border border-white/10 px-2.5 py-1 rounded-full mb-2">
+                <AudioLines className="w-3 h-3" />
+                <span>VibeStream Audio Pass</span>
               </div>
               <h2 id={`${FORM_ID}-title`} className="text-xl font-bold text-white leading-6">
                 {title}
@@ -603,13 +603,14 @@ export default function AuthModal({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer"
+              className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
               onClick={() => {
                 const next = !muted;
                 feedback.setMuted(next);
                 setMuted(next);
                 feedback.play(next ? 'toggle' : 'focus');
               }}
+              title={muted ? 'Unmute UI sound effects' : 'Mute UI sound effects'}
               aria-label={muted ? 'Unmute audio feedback' : 'Mute audio feedback'}
               aria-pressed={muted}
             >
@@ -618,8 +619,9 @@ export default function AuthModal({
             <button
               type="button"
               onClick={onClose}
+              title="Close"
               aria-label="Close sign in dialog"
-              className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer"
+              className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
             >
               <X className="w-5 h-5" />
             </button>

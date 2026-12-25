@@ -275,6 +275,7 @@ const [syncError, setSyncError] = useState(null);
   );
   const [toastMsg, setToastMsg] = useState(null);
   const toastTimerRef = useRef(null);
+  const toastSeqRef = useRef(0);
   const searchInputRef = useRef(null);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState({ type: null, data: null });
@@ -442,7 +443,8 @@ const [syncError, setSyncError] = useState(null);
 
   const showToast = useCallback((msg, options = {}) => {
     const { actionLabel, onAction, duration } = options;
-    setToastMsg(actionLabel ? { text: msg, actionLabel, onAction } : msg);
+    const id = ++toastSeqRef.current;
+    setToastMsg({ id, text: msg, actionLabel, onAction });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     const ms = duration ?? (actionLabel ? 5000 : 2400);
     toastTimerRef.current = setTimeout(() => setToastMsg(null), ms);
@@ -2523,15 +2525,16 @@ return (
         )}
       </div>
 
-      {/* Subtle Action Toast (Add to Queue / Play Next / 5s Undo) */}
+      {/* Subtle Action Toast (Add to Queue / Play Next / 5s Undo, interruptible) */}
       {toastMsg && (
         <div
+          key={toastMsg.id}
           role="status"
-          className="fixed bottom-[156px] md:bottom-[104px] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#242424] text-white border border-[#1ED760]/40 text-xs font-semibold flex items-center gap-3 shadow-[0_12px_32px_rgba(0,0,0,0.45)] animate-fade-in"
+          className="fixed bottom-[156px] md:bottom-[104px] left-1/2 -translate-x-1/2 z-50 pl-4 pr-2.5 py-2 rounded-full bg-[#242424] text-white border border-[#1ED760]/40 text-xs font-semibold flex items-center gap-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] animate-fade-in max-w-[calc(100vw-24px)]"
         >
           <span className="w-2 h-2 rounded-full bg-[#1ED760] shrink-0" aria-hidden="true" />
-          <span>{typeof toastMsg === 'string' ? toastMsg : toastMsg.text}</span>
-          {typeof toastMsg === 'object' && toastMsg.actionLabel && (
+          <span className="truncate">{toastMsg.text}</span>
+          {toastMsg.actionLabel && (
             <button
               type="button"
               onClick={() => {
@@ -2539,11 +2542,22 @@ return (
                 setToastMsg(null);
                 if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
               }}
-              className="px-2.5 py-0.5 rounded-full bg-[#1ED760] text-[#000000] text-[11px] font-bold hover:opacity-90 cursor-pointer btn-press btn-focus"
+              className="px-2.5 py-0.5 rounded-full bg-[#1ED760] text-[#000000] text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0 btn-press btn-focus"
             >
               {toastMsg.actionLabel}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setToastMsg(null);
+              if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+            }}
+            aria-label="Dismiss notification"
+            className="p-1 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer shrink-0 btn-press btn-focus"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 

@@ -24,21 +24,31 @@ export default function HoldConfirm({
   const [progress, setProgress] = useState(0);
   const [holding, setHolding] = useState(false);
   const frameRef = useRef(null);
+  const reducedTimerRef = useRef(null);
   const startedRef = useRef(0);
   const progressRef = useRef(0);
   const cancelledRef = useRef(false);
+
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   const cancelFrame = () => {
     if (frameRef.current) {
       cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     }
+    if (reducedTimerRef.current) {
+      clearTimeout(reducedTimerRef.current);
+      reducedTimerRef.current = null;
+    }
   };
 
   const drain = () => {
     cancelFrame();
     const from = progressRef.current;
-    if (from <= 0) {
+    if (from <= 0 || prefersReducedMotion()) {
+      progressRef.current = 0;
       setProgress(0);
       return;
     }
@@ -82,6 +92,14 @@ export default function HoldConfirm({
     cancelledRef.current = false;
     startedRef.current = performance.now();
     setHolding(true);
+
+    if (prefersReducedMotion()) {
+      progressRef.current = 100;
+      setProgress(100);
+      reducedTimerRef.current = setTimeout(() => stop(true), Math.max(0, holdMs));
+      return;
+    }
+
     progressRef.current = 0;
     setProgress(0);
 

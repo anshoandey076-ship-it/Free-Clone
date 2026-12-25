@@ -132,6 +132,11 @@ export default function PasswordField({
         '--strength-color': strengthColor,
       }}
     >
+      {label && (
+        <label htmlFor={id} className="block text-xs font-semibold text-[#B3B3B3] mb-1.5">
+          {label}
+        </label>
+      )}
       <div className="password-field__control">
         <svg
           className="password-field__outline-svg"
@@ -228,6 +233,7 @@ export default function PasswordField({
             type="button"
             className="password-field__icon-btn"
             onClick={openGenerator}
+            title="Generate a strong password"
             aria-label="Customize generated password"
             aria-expanded={generatorOpen}
             aria-haspopup="dialog"

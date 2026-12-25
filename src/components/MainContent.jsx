@@ -29,7 +29,7 @@ import {
 import SongCard from './SongCard';
 import ArtistCard from './ArtistCard';
 import HoldConfirm from './HoldConfirm';
-import { CountUpNumber, SpotlightCard, ScrollRevealSection } from './MotionPrimitives';
+import { CountUpNumber, FlipListItem, SpotlightCard, ScrollRevealSection } from './MotionPrimitives';
 import { GlidePillNav } from './GlideTabs';
 import ShowCard from './ShowCard';
 import TrackRow from './TrackRow';
@@ -197,6 +197,8 @@ export default function MainContent({
   const [editingPlaylistId, setEditingPlaylistId] = useState(null);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [draggedIdx, setDraggedIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
 
   // Incremental UI pagination limits to keep DOM fast on large lists
   const [searchSongsLimit, setSearchSongsLimit] = useState(12);
@@ -765,7 +767,7 @@ export default function MainContent({
               Your episodes
             </h1>
             <p className="text-body-md text-[#B3B3B3] mt-1">
-              {savedEpisodes.length}{' '}
+              <CountUpNumber value={savedEpisodes.length} />{' '}
               {savedEpisodes.length === 1 ? 'episode' : 'episodes'} saved
             </p>
           </div>
@@ -858,7 +860,7 @@ export default function MainContent({
               Liked Songs
             </h1>
             <p className="text-body-md text-[#B3B3B3] mt-2">
-              {likedSongs.length} {likedSongs.length === 1 ? 'song' : 'songs'}
+              <CountUpNumber value={likedSongs.length} /> {likedSongs.length === 1 ? 'song' : 'songs'}
             </p>
           </div>
         </div>
@@ -1054,7 +1056,7 @@ export default function MainContent({
                   {playlist.name}
                 </h1>
                 <p className="text-body-md text-[#B3B3B3]">
-                  {playlist.description} · {baseSongs.length}{' '}
+                  {playlist.description} · <CountUpNumber value={baseSongs.length} />{' '}
                   {baseSongs.length === 1 ? 'song' : 'songs'}
                   {totalDuration > 0 ? ` · ${formatTime(totalDuration)}` : ''}
                 </p>
@@ -1144,36 +1146,65 @@ export default function MainContent({
             <div className="space-y-0.5">
               <TrackTableHeader />
               {displayedSongs.slice(0, playlistLimit).map((song, idx) => (
-                <TrackRow
-                  key={song.id}
-                  song={song}
-                  index={idx}
-                  isCurrent={currentSong?.id === song.id}
-                  isPlaying={isPlaying}
-                  isLoadingAudio={isLoadingAudio}
-                  isLiked={isSongLiked(song.id)}
-                  playlists={playlists}
-                  onPlayToggle={(s) => onPlayToggle(s, displayedSongs)}
-                  onToggleLike={onToggleLike}
-                  onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
-                  onAddToQueue={onAddToQueue}
-                  onPlayNext={onPlayNext}
-                  onOpenCreatePlaylist={onCreatePlaylist}
-                  onAddSongToPlaylistMenu={onAddToPlaylist}
-                  onMoveUp={
-                    canReorder && idx > 0
-                      ? () => onReorderPlaylistTrack?.(playlist.id, idx, idx - 1)
-                      : undefined
-                  }
-                  onMoveDown={
-                    canReorder && idx < displayedSongs.length - 1
-                      ? () => onReorderPlaylistTrack?.(playlist.id, idx, idx + 1)
-                      : undefined
-                  }
-                  onRemoveFromPlaylist={(songId) =>
-                    onRemoveFromPlaylist(playlist.id, songId)
-                  }
-                />
+                <FlipListItem key={song.id} sortKey={`${playlistSort}-${idx}`}>
+                  <TrackRow
+                    song={song}
+                    index={idx}
+                    isCurrent={currentSong?.id === song.id}
+                    isPlaying={isPlaying}
+                    isLoadingAudio={isLoadingAudio}
+                    isLiked={isSongLiked(song.id)}
+                    playlists={playlists}
+                    onPlayToggle={(s) => onPlayToggle(s, displayedSongs)}
+                    onToggleLike={onToggleLike}
+                    onSelectArtist={(id) => onNavigate({ type: 'artist', id })}
+                    onAddToQueue={onAddToQueue}
+                    onPlayNext={onPlayNext}
+                    onOpenCreatePlaylist={onCreatePlaylist}
+                    onAddSongToPlaylistMenu={onAddToPlaylist}
+                    draggable={canReorder && displayedSongs.length > 1}
+                    isDragging={draggedIdx === idx}
+                    isDragOver={dragOverIdx === idx && draggedIdx !== idx}
+                    onDragStart={(e) => {
+                      if (!canReorder) return;
+                      setDraggedIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(idx));
+                    }}
+                    onDragOver={(e) => {
+                      if (!canReorder || draggedIdx === null) return;
+                      e.preventDefault();
+                      if (dragOverIdx !== idx) setDragOverIdx(idx);
+                    }}
+                    onDrop={(e) => {
+                      if (!canReorder) return;
+                      e.preventDefault();
+                      const from = draggedIdx !== null ? draggedIdx : Number(e.dataTransfer.getData('text/plain'));
+                      if (Number.isInteger(from) && from !== idx) {
+                        onReorderPlaylistTrack?.(playlist.id, from, idx);
+                      }
+                      setDraggedIdx(null);
+                      setDragOverIdx(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedIdx(null);
+                      setDragOverIdx(null);
+                    }}
+                    onMoveUp={
+                      canReorder && idx > 0
+                        ? () => onReorderPlaylistTrack?.(playlist.id, idx, idx - 1)
+                        : undefined
+                    }
+                    onMoveDown={
+                      canReorder && idx < displayedSongs.length - 1
+                        ? () => onReorderPlaylistTrack?.(playlist.id, idx, idx + 1)
+                        : undefined
+                    }
+                    onRemoveFromPlaylist={(songId) =>
+                      onRemoveFromPlaylist(playlist.id, songId)
+                    }
+                  />
+                </FlipListItem>
               ))}
               {displayedSongs.length > playlistLimit && (
                 <div className="pt-4 flex justify-center">

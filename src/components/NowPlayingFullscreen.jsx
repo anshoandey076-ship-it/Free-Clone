@@ -123,10 +123,16 @@ export default function NowPlayingFullscreen({
 
   const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat;
 
+  const scrollBehavior = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+
   const scrollToUpNext = () =>
-    upNextRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    upNextRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   const scrollToSleep = () =>
-    sleepRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    sleepRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 
   return (
     <div

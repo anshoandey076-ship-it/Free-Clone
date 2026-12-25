@@ -63,8 +63,11 @@ export default function LyricsPanel({
 
   useEffect(() => {
     if (activeLineRef.current) {
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       activeLineRef.current.scrollIntoView({
-        behavior: 'smooth',
+        behavior: reduceMotion ? 'auto' : 'smooth',
         block: 'center',
       });
     }

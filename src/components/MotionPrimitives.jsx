@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Heart } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check, Heart } from 'lucide-react';
 
 /**
  * Liquid-filling heart toggle with subtle slosh + settle animation on like.
@@ -40,6 +40,51 @@ export function LiquidHeartButton({
       {...rest}
     >
       <Heart className={`${iconClassName} liquid-heart__icon ${active ? 'fill-current' : ''}`} />
+    </button>
+  );
+}
+
+/**
+ * Title-attached like indicator: hidden until the row/card is hovered,
+ * a heart that morphs into a green tick when the user shows interest.
+ */
+export function TitleLikeMorph({
+  liked,
+  onLike,
+  className = '',
+  label,
+}) {
+  const [justLiked, setJustLiked] = useState(false);
+
+  const handleClick = (e) => {
+    e.stopPropagation();
+    if (!liked) {
+      setJustLiked(true);
+      window.setTimeout(() => setJustLiked(false), 450);
+    }
+    onLike?.();
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      aria-label={
+        label || (liked ? 'Remove from Liked Songs' : 'Save to Liked Songs')
+      }
+      aria-pressed={liked}
+      className={`relative w-4 h-4 shrink-0 rounded-full overflow-hidden text-[#B3B3B3] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer ${className}`}
+    >
+      <Heart
+        className={`absolute inset-0 m-auto w-3.5 h-3.5 transition-all duration-200 ${
+          liked ? 'scale-50 opacity-0' : 'scale-100 opacity-100 hover:scale-110'
+        } ${justLiked ? 'scale-125' : ''}`}
+      />
+      <Check
+        className={`absolute inset-0 m-auto w-3.5 h-3.5 text-[#1ED760] transition-all duration-200 ${
+          liked ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
+        }`}
+      />
     </button>
   );
 }
@@ -181,6 +226,41 @@ export function ScrollRevealSection({ children, className = '' }) {
       ref={ref}
       className={`scroll-reveal ${visible ? 'is-visible' : ''} ${className}`}
     >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Lightweight FLIP position transition for sorted/reordered list rows.
+ * Respects prefers-reduced-motion and interrupts cleanly on rapid updates.
+ */
+export function FlipListItem({ sortKey, children, className = '' }) {
+  const ref = useRef(null);
+  const prevTopRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const prevTop = prevTopRef.current;
+    prevTopRef.current = rect.top;
+
+    if (prevTop === null || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const deltaY = prevTop - rect.top;
+    if (Math.abs(deltaY) < 2 || Math.abs(deltaY) > 900) return;
+
+    el.style.transition = 'none';
+    el.style.transform = `translate3d(0, ${deltaY}px, 0)`;
+    el.getBoundingClientRect(); // commit inverted position
+    el.style.transition = 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)';
+    el.style.transform = '';
+  }, [sortKey]);
+
+  return (
+    <div ref={ref} className={className}>
       {children}
     </div>
   );
