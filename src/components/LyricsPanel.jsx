@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, Mic2, Loader2, Music2 } from 'lucide-react';
 import { fetchTrackLyrics } from '../lib/lyrics';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import Button from './Button';
+import EmptyState from './EmptyState';
 
 export default function LyricsPanel({
   isOpen,
@@ -98,22 +100,25 @@ export default function LyricsPanel({
             </p>
           </div>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="iconMd"
           onClick={onClose}
           aria-label="Close lyrics"
-          className="p-2 rounded-full text-[#A7A7A7] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
         >
           <X className="w-5 h-5" />
-        </button>
+        </Button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 py-6">
         {!currentSong ? (
-          <div className="h-full flex flex-col items-center justify-center text-center text-[#A7A7A7]">
-            <Music2 className="w-10 h-10 text-white/15 mb-3" />
-            <p className="text-sm font-semibold text-white">No song playing</p>
-            <p className="text-xs mt-1">Play a track to load synced lyrics.</p>
+          <div className="h-full flex items-center justify-center">
+            <EmptyState
+              icon={Music2}
+              title="No song playing"
+              description="Play a track to load synced lyrics."
+              className="w-full"
+            />
           </div>
         ) : loading ? (
           <div className="h-full flex flex-col items-center justify-center gap-3 text-[#A7A7A7]">

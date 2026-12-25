@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ThemeSelector } from './ThemeProvider';
 import HoldConfirm from './HoldConfirm';
+import Button from './Button';
 import { useButtonFeedback } from '../lib/useButtonFeedback';
 
 const SHORTCUTS = [
@@ -47,10 +48,10 @@ export default function AccountView({
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-4xl space-y-8 animate-fade-in">
       <div className="space-y-2">
-        <button type="button" onClick={onBack} className="btn-tertiary px-0 btn-lift btn-press btn-focus">
+        <Button variant="ghost" size="sm" onClick={onBack} className="px-2">
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
-        </button>
+        </Button>
         <h1 className="text-headline-display font-spotify-title text-white">
           Account &amp; settings
         </h1>
@@ -98,25 +99,22 @@ export default function AccountView({
           </div>
 
           {user ? (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
               onClick={() => signOutFeedback.run(() => onSignOut?.())}
-              data-loading={signOutFeedback.isLoading || undefined}
-              data-success={signOutFeedback.isSuccess || undefined}
-              className="btn-secondary h-[40px] px-5 btn-lift btn-press btn-focus"
+              loading={signOutFeedback.isLoading}
+              success={signOutFeedback.isSuccess}
+              successLabel="Signed out"
             >
               <LogOut className="w-4 h-4 text-[#FF4D4D]" />
               <span>Sign out</span>
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="btn-primary h-[40px] px-6 btn-lift btn-press btn-focus"
-            >
+            <Button variant="primary" size="md" onClick={onOpenAuth}>
               <LogIn className="w-4 h-4" />
               <span>Sign in</span>
-            </button>
+            </Button>
           )}
         </div>
       </section>
@@ -130,14 +128,10 @@ export default function AccountView({
               Tune streaming quality, podcast playback speed, and equalizer.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenEqualizer}
-            className="btn-secondary h-[40px] px-4 btn-lift btn-press btn-focus"
-          >
+          <Button variant="secondary" size="md" onClick={onOpenEqualizer}>
             <SlidersHorizontal className="w-4 h-4 text-[#1ED760]" />
             <span>Equalizer</span>
-          </button>
+          </Button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#7C7C7C]/20">

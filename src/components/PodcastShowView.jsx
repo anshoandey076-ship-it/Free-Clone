@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
 import { PodcastShowSkeleton } from './Skeleton';
+import Button from './Button';
+import ErrorState from './ErrorState';
 
 function EpisodeThumb({ src }) {
   const [failed, setFailed] = React.useState(false);
@@ -69,27 +71,19 @@ export default function PodcastShowView({
   if (error || !showDetail?.show) {
     return (
       <div className="p-6 space-y-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="btn-tertiary px-0 btn-lift btn-press btn-focus"
-        >
+        <Button variant="ghost" size="sm" onClick={onBack} className="px-2">
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
-        </button>
-        <div className="bg-[#1C1C1C] border border-[#FF4D4D] rounded-md p-6 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-[#FF4D4D] shrink-0 mt-0.5" />
-          <div className="space-y-3">
-            <p className="text-body-md text-white">
-              Could not load this podcast{error ? ` (${error})` : ''}.
-            </p>
-            {onRetry && (
-              <button type="button" onClick={onRetry} className="btn-secondary h-[40px] px-5 btn-lift btn-press btn-focus">
-                Retry
-              </button>
-            )}
-          </div>
-        </div>
+        </Button>
+        <ErrorState
+          variant="card"
+          title="Could not load this podcast"
+          message={error || 'The podcast feed is unavailable right now. Please try again.'}
+          onRetry={onRetry}
+          retryLabel="Retry"
+          secondaryLabel="Go back"
+          onSecondary={onBack}
+        />
       </div>
     );
   }
@@ -100,10 +94,10 @@ export default function PodcastShowView({
     <div className="pb-12 skeleton-handoff">
       {/* Header */}
       <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-6 pb-8">
-        <button type="button" onClick={onBack} className="btn-tertiary px-0 mb-4 btn-lift btn-press btn-focus">
+        <Button variant="ghost" size="sm" onClick={onBack} className="px-2 mb-4">
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
-        </button>
+        </Button>
 
         <div className="flex flex-col sm:flex-row sm:items-end gap-5">
           <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-md overflow-hidden bg-[#242424] shrink-0">

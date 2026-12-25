@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, ArrowLeft, Home, Search } from 'lucide-react';
+import Button from './Button';
 
 export default function NotFound({ onNavigate }) {
   return (
@@ -14,33 +15,33 @@ export default function NotFound({ onNavigate }) {
         Page not found. The track, artist, or podcast you are looking for isn&apos;t here.
       </p>
       <div className="flex flex-wrap gap-3 justify-center">
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="md"
           onClick={() => onNavigate?.({ type: 'home' })}
-          className="btn-primary h-[44px] px-6 btn-lift btn-press btn-focus"
         >
           <Home className="w-4 h-4" />
           <span>Go Home</span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
+          size="md"
           onClick={() => onNavigate?.({ type: 'search' })}
-          className="btn-secondary h-[44px] px-6 btn-lift btn-press btn-focus"
         >
           <Search className="w-4 h-4" />
           <span>Search</span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="md"
           onClick={() => {
             if (window.history.length > 1) window.history.back();
             else onNavigate?.({ type: 'home' });
           }}
-          className="btn-tertiary h-[44px] px-5 btn-lift btn-press btn-focus"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Go Back</span>
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -21,6 +21,7 @@ import {
   AudioLines,
   Bookmark,
 } from 'lucide-react';
+import Button from './Button';
 
 export default function TopBar({
   searchQuery,
@@ -272,25 +273,27 @@ export default function TopBar({
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 ml-auto shrink-0">
-          <button
-            type="button"
+          <Button
+            variant="icon"
+            size="md"
             onClick={() => onNavigate({ type: 'account' })}
             aria-label="Settings and account"
             title="Settings"
-            className="hidden sm:inline-flex w-[38px] h-[38px] rounded-full items-center justify-center bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-[#B3B3B3] hover:text-white transition-colors cursor-pointer btn-lift btn-press btn-focus"
+            className="hidden sm:inline-flex w-[38px] h-[38px]"
           >
             <Settings className="w-4 h-4" />
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
             onClick={onCreatePlaylist}
             title="Create New Playlist"
-            className="hidden xl:inline-flex items-center gap-1.5 h-[38px] px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] hover:border-white/[0.2] text-xs font-semibold text-white whitespace-nowrap transition-all cursor-pointer btn-lift btn-press btn-focus"
+            className="hidden xl:inline-flex h-[38px] px-4 text-xs"
           >
             <Plus className="w-3.5 h-3.5 text-[#1ED760]" />
             <span>New playlist</span>
-          </button>
+          </Button>
 
           {user ? (
             <div className="relative" ref={menuRef}>
@@ -398,14 +401,15 @@ export default function TopBar({
               )}
             </div>
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="md"
               onClick={onOpenAuth}
-              className="h-[38px] px-4 sm:px-5 rounded-full bg-white hover:bg-[#F2F2F2] text-[#000000] text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap shadow-[0_2px_14px_rgba(255,255,255,0.14)] transition-colors cursor-pointer btn-lift btn-press btn-focus"
+              className="h-[38px] px-4 sm:px-5 text-xs font-bold"
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>Sign in</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>

@@ -67,6 +67,60 @@ export function ArtistViewSkeleton() {
   );
 }
 
+export function SongSkeletonGrid({ count = 10 }) {
+  return (
+    <div
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"
+      role="status"
+      aria-label="Loading songs"
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="bg-[#1C1C1C] rounded-md p-3">
+          <Skeleton className="aspect-square w-full mb-3" rounded="md" />
+          <Skeleton className="h-3.5 w-3/4 mb-2" rounded="sm" />
+          <Skeleton className="h-3 w-1/2" rounded="sm" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ArtistSkeletonGrid({ count = 5 }) {
+  return (
+    <div
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"
+      role="status"
+      aria-label="Loading artists"
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="bg-[#1C1C1C] rounded-md p-3">
+          <Skeleton className="aspect-square w-full mb-3" rounded="full" />
+          <Skeleton className="h-3.5 w-3/4 mb-1.5" rounded="sm" />
+          <Skeleton className="h-3 w-1/2" rounded="sm" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TrackListSkeleton({ count = 6 }) {
+  return (
+    <div className="space-y-1.5" role="status" aria-label="Loading tracks">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 px-2.5 py-2 rounded-md">
+          <Skeleton className="w-6 h-3.5 shrink-0" rounded="sm" />
+          <Skeleton className="w-10 h-10 shrink-0" rounded="sm" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-3.5 w-48 max-w-full" rounded="sm" />
+            <Skeleton className="h-3 w-32 max-w-full" rounded="sm" />
+          </div>
+          <Skeleton className="w-10 h-3 shrink-0" rounded="sm" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PodcastShowSkeleton() {
   return (
     <div className="pb-12" role="status" aria-label="Loading podcast">

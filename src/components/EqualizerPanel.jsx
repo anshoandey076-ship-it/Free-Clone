@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { SlidersHorizontal, Zap, Music, Headphones, Film, Mic, RotateCcw, X } from 'lucide-react';
 import { useEscapeKey } from '../lib/useEscapeKey';
 import { useButtonFeedback } from '../lib/useButtonFeedback';
+import Button from './Button';
 
 const EQ_PRESETS = {
   flat: { name: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], icon: SlidersHorizontal },
@@ -191,22 +192,25 @@ export default function EqualizerPanel({ isOpen, audioRef, onClose }) {
           Equalizer
         </h2>
         <div className="flex items-center gap-2">
-          <button
+          <Button
+            variant="pill"
+            size="sm"
             onClick={handleReset}
-            data-success={resetFeedback.isSuccess || undefined}
+            success={resetFeedback.isSuccess}
+            successLabel="Flat"
             title="Reset equalizer to Flat"
-            className="px-3 py-1.5 rounded-full bg-[#1E1E1E] hover:bg-[#282828] text-xs font-semibold text-white border border-white/10 transition-colors btn-lift btn-press btn-focus"
           >
-            <RotateCcw className="w-3.5 h-3.5 inline-block mr-1" />
-            Flat
-          </button>
-          <button
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Flat</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="iconMd"
             onClick={onClose}
-            className="p-2 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors btn-lift btn-press btn-focus"
             aria-label="Close equalizer"
           >
             <X className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
       </div>
 

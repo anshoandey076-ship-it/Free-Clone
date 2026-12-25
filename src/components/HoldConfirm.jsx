@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export function getHoldProgress(elapsed, holdMs) {
   if (!Number.isFinite(holdMs) || holdMs <= 0) return 100;
@@ -18,9 +18,11 @@ export default function HoldConfirm({
   holdMs = 900,
   drainMs = 260,
   disabled = false,
+  disabledReason,
   className = '',
   ariaLabel = 'Hold to confirm',
 }) {
+  const reasonId = useId();
   const [progress, setProgress] = useState(0);
   const [holding, setHolding] = useState(false);
   const frameRef = useRef(null);
@@ -120,11 +122,17 @@ export default function HoldConfirm({
     return () => cancelFrame();
   }, []);
 
+  const showReason = disabled && Boolean(disabledReason);
+
   return (
+    <>
     <button
       type="button"
       className={`hold-confirm ${holding ? 'is-holding' : ''} ${className}`}
       disabled={disabled}
+      aria-describedby={showReason ? reasonId : undefined}
+      data-disabled-reason={showReason ? disabledReason : undefined}
+      title={showReason ? disabledReason : ariaLabel}
       onPointerDown={(event) => {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         start();
@@ -158,5 +166,11 @@ export default function HoldConfirm({
         {holding ? `Keep holding for ${Math.max(0, Math.ceil((100 - progress) / 100 * (holdMs / 1000)))} seconds` : ''}
       </span>
     </button>
+    {showReason && (
+      <span id={reasonId} className="sr-only">
+        {disabledReason}
+      </span>
+    )}
+    </>
   );
 }

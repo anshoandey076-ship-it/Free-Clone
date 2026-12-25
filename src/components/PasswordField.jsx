@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Sparkles, Copy, Check, X, Wand2 } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Copy, Check, X, Wand2 } from 'lucide-react';
 import {
   analyzePassword,
   generatePassword,
@@ -247,7 +247,7 @@ export default function PasswordField({
             aria-expanded={generatorOpen}
             aria-haspopup="dialog"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#1ED760]" />
+            <KeyRound className="w-3.5 h-3.5 text-[#1ED760]" />
             <span>Generate</span>
           </button>
         </div>

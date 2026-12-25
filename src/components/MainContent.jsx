@@ -33,7 +33,10 @@ import { CountUpNumber, FlipListItem, SpotlightCard, ScrollRevealSection } from 
 import { GlidePillNav } from './GlideTabs';
 import ShowCard from './ShowCard';
 import TrackRow from './TrackRow';
-import { ArtistViewSkeleton } from './Skeleton';
+import { ArtistViewSkeleton, SongSkeletonGrid, ArtistSkeletonGrid } from './Skeleton';
+import Button from './Button';
+import ErrorState from './ErrorState';
+import EmptyState from './EmptyState';
 import {
   PodcastShowView,
   AccountView,
@@ -52,20 +55,6 @@ function getGreeting() {
   return 'Good evening';
 }
 
-function SongSkeletonGrid({ count = 10 }) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="rounded-md p-4 bg-[#1C1C1C]">
-          <div className="aspect-square w-full rounded-md skeleton-shimmer mb-3" />
-          <div className="h-3.5 skeleton-shimmer rounded-sm w-3/4 mb-2" />
-          <div className="h-3 skeleton-shimmer rounded-sm w-1/2" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function HorizontalShelf({ title, badge, onShowAll, children }) {
   return (
     <section>
@@ -79,13 +68,14 @@ function HorizontalShelf({ title, badge, onShowAll, children }) {
           )}
         </div>
         {onShowAll && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onShowAll}
-            className="btn-tertiary h-8 px-3 text-label-sm font-label shrink-0 btn-lift btn-press btn-focus"
+            className="shrink-0"
           >
             Show all
-          </button>
+          </Button>
         )}
       </div>
       <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 pr-8 no-scrollbar snap-x snap-mandatory shelf-fade">
@@ -110,25 +100,12 @@ function TrackTableHeader() {
 
 function ErrorCard({ message, onRetry }) {
   return (
-    <div
-      role="alert"
-      className="bg-[#1C1C1C] border border-[#FF4D4D] rounded-md p-5 flex items-start gap-3"
-    >
-      <AlertCircle className="w-5 h-5 text-[#FF4D4D] shrink-0 mt-0.5" />
-      <div className="space-y-2.5 min-w-0 flex-1">
-        <p className="text-body-md text-white break-words">{message}</p>
-        {onRetry && (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="btn-secondary h-[40px] px-5 btn-lift btn-press btn-focus"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Try again</span>
-          </button>
-        )}
-      </div>
-    </div>
+    <ErrorState
+      title="Could not load content"
+      message={message}
+      onRetry={onRetry}
+      retryLabel="Try again"
+    />
   );
 }
 
@@ -1137,11 +1114,21 @@ export default function MainContent({
           </div>
 
           {displayedSongs.length === 0 ? (
-            <div className="bg-[#1C1C1C] rounded-md p-6 text-body-md text-[#B3B3B3]">
-              {baseSongs.length === 0
-                ? 'This playlist is empty. Add songs from the recommendations below or use Search.'
-                : `No tracks match "${playlistFilter}".`}
-            </div>
+            <EmptyState
+              icon={ListMusic}
+              title={baseSongs.length === 0 ? 'This playlist is empty' : 'No matching tracks'}
+              description={
+                baseSongs.length === 0
+                  ? 'Add songs from the recommendations below or search for tracks to build this playlist.'
+                  : `No tracks match "${playlistFilter}".`
+              }
+              actionLabel={baseSongs.length === 0 ? 'Browse music' : 'Clear filter'}
+              onAction={() =>
+                baseSongs.length === 0
+                  ? onNavigate({ type: 'search' })
+                  : setPlaylistFilter('')
+              }
+            />
           ) : (
             <div className="space-y-0.5">
               <TrackTableHeader />
@@ -1886,15 +1873,7 @@ export default function MainContent({
             </div>
 
             {homeLoading && popularArtists.length === 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="rounded-md p-4 bg-[#1C1C1C]">
-                    <div className="aspect-square w-full rounded-full skeleton-shimmer mb-3" />
-                    <div className="h-3.5 skeleton-shimmer rounded-sm w-3/4 mb-1.5" />
-                    <div className="h-3 skeleton-shimmer rounded-sm w-1/2" />
-                  </div>
-                ))}
-              </div>
+              <ArtistSkeletonGrid count={6} />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4 skeleton-handoff">
                 {popularArtists.slice(0, 6).map((artist) => (

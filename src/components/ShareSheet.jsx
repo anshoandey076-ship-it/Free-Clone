@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import Button from './Button';
+import ErrorState from './ErrorState';
 import { X, Link2, Check, Twitter, Facebook, MessageSquare, Instagram, QrCode, Share2, Heart, ListMusic, Music, Send } from 'lucide-react';
 
 export default function ShareSheet({
@@ -157,21 +159,25 @@ export default function ShareSheet({
       >
         <div className="flex items-center justify-between p-4 border-b border-[#7C7C7C]/20">
           <h2 className="text-lg font-bold text-white">Share</h2>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="iconMd"
             onClick={onClose}
-            className="p-2 rounded-full text-[#B3B3B3] hover:text-white hover:bg-[#242424] transition-colors cursor-pointer btn-lift btn-press btn-focus"
             aria-label="Close share sheet"
           >
             <X className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         <div className="p-4 space-y-5">
           {copyError && (
-            <p role="alert" className="text-xs text-[#FF4D4D] bg-[#242424] border border-[#FF4D4D] rounded-md px-3 py-2">
-              {copyError}
-            </p>
+            <ErrorState
+              title="Copy failed"
+              message={copyError}
+              onRetry={copyToClipboard}
+              retryLabel="Try again"
+              onDismiss={() => setCopyError('')}
+            />
           )}
           {/* Content Preview */}
           <div className="flex items-center gap-4 p-3 bg-white/5 rounded-xl">

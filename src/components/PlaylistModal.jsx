@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import ActionButton from './ActionButton';
+import Button from './Button';
 import { useEscapeKey } from '../lib/useEscapeKey';
 
 const ACCENTS = ['#1ED760', '#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf'];
@@ -43,14 +44,14 @@ export default function PlaylistModal({ isOpen, onClose, onCreate }) {
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-white">Create New Playlist</h2>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="iconMd"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
           >
             <X className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
