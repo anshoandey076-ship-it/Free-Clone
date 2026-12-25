@@ -259,7 +259,7 @@ export default function TopBar({
             onClick={() => onNavigate({ type: 'account' })}
             aria-label="Settings and account"
             title="Settings"
-            className="hidden sm:inline-flex icon-button"
+            className="hidden sm:inline-flex icon-button btn-lift btn-press btn-focus"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -268,7 +268,7 @@ export default function TopBar({
             type="button"
             onClick={onCreatePlaylist}
             title="Create New Playlist"
-            className="hidden xl:inline-flex btn-secondary h-[40px] px-4 text-xs"
+            className="hidden xl:inline-flex btn-secondary h-[40px] px-4 text-xs btn-lift btn-press btn-focus"
           >
             <Plus className="w-3.5 h-3.5 text-[#1ED760]" />
             <span>New playlist</span>
@@ -383,7 +383,7 @@ export default function TopBar({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="btn-primary h-[38px] sm:h-[40px] px-4 sm:px-5 text-xs sm:text-label-md"
+              className="btn-primary h-[38px] sm:h-[40px] px-4 sm:px-5 text-xs sm:text-label-md btn-lift btn-press btn-focus"
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>Sign in</span>

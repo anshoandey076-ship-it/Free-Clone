@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { AlertCircle, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, RefreshCw, WifiOff, X } from 'lucide-react';
 import { INITIAL_PLAYLISTS } from './data/musicData';
 import { supabase } from './lib/supabase';
 import { apiUrl, apiRequest, COLD_START_TIMEOUT_MS, fetchAudioInfo, fallbackAudioUrl, getCachedSearch, warmUpApi } from './lib/api';
@@ -154,6 +154,20 @@ function AppContent() {
   const [searchHistory, setSearchHistory] = useState(() =>
     readStorage(STORAGE_KEYS.SEARCH_HISTORY, [])
   );
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [playlistModalOpen, setPlaylistModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -2109,6 +2123,16 @@ return (
         {authAnnouncement}
       </div>
 
+      {!isOnline && (
+        <div
+          role="status"
+          className="z-30 flex items-center justify-center gap-2 bg-[#242424] border-b border-white/10 px-4 py-1.5 text-xs text-[#E5E5E5]"
+        >
+          <WifiOff className="w-3.5 h-3.5 text-[#F0D24A] shrink-0" />
+          <span>You are offline — cached home feed, playlists, and liked songs remain available.</span>
+        </div>
+      )}
+
       {syncError && (
         <div
           role="status"
@@ -2438,6 +2462,7 @@ return (
                   isLoadingAudio={isLoadingAudio}
                   user={user}
                   syncStatus={syncStatus}
+                  isOnline={isOnline}
                   audioQuality={prefs.audioQuality}
                   playbackRate={prefs.playbackRate || 1}
                   onAudioQualityChange={handleAudioQualityChange}

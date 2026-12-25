@@ -241,7 +241,7 @@ export default function Sidebar({
               title={collapsed ? `Your Episodes (${savedEpisodesCount})` : undefined}
               className={`group w-full flex items-center ${
                 collapsed ? 'justify-center p-1.5' : 'gap-3 p-2'
-              } rounded-md text-left transition-colors cursor-pointer ${
+              } rounded-md text-left transition-colors cursor-pointer btn-lift btn-press btn-focus ${
                 activeView.type === 'episodes'
                   ? 'bg-[#242424] text-white'
                   : 'hover:bg-[#242424]/70 text-[#B3B3B3] hover:text-white'

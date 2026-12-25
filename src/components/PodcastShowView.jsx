@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import { PodcastShowSkeleton } from './Skeleton';
 
 function EpisodeThumb({ src }) {
   const [failed, setFailed] = React.useState(false);
@@ -62,12 +63,7 @@ export default function PodcastShowView({
   }, [showDetail?.show?.id]);
 
   if (loading) {
-    return (
-      <div className="p-6 flex items-center gap-3 text-[#B3B3B3]">
-        <Loader2 className="w-5 h-5 animate-spin text-[#1ED760]" />
-        <span>Loading podcast episodes...</span>
-      </div>
-    );
+    return <PodcastShowSkeleton />;
   }
 
   if (error || !showDetail?.show) {
@@ -101,7 +97,7 @@ export default function PodcastShowView({
   const { show, episodes = [] } = showDetail;
 
   return (
-    <div className="pb-12 animate-fade-in">
+    <div className="pb-12 skeleton-handoff">
       {/* Header */}
       <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-6 pb-8">
         <button type="button" onClick={onBack} className="btn-tertiary px-0 mb-4 btn-lift btn-press btn-focus">

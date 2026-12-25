@@ -389,17 +389,22 @@
     box-shadow: none !important;
   }
 
-  /* 7. Success: checkmark confirms action where clicked */
+  /* 7. Success: checkmark confirms action where clicked without text collision */
   .btn-success {
     position: relative;
-    color: #000 !important;
+    color: transparent !important;
+    background-color: #1ED760 !important;
+    pointer-events: none;
   }
   .btn-success::after {
     content: "✓";
     position: absolute;
-    inset: 50%;
-    margin: auto;
-    font-size: 13px;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #000000;
+    font-size: 14px;
     font-weight: 800;
     line-height: 1;
     animation: checkPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -1417,6 +1422,22 @@
   .skeleton {
     display: block;
     width: 100%;
+  }
+
+  /* Smooth crossfade handoff from skeleton placeholder to loaded content */
+  @keyframes skeleton-handoff {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 4px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .skeleton-handoff {
+    animation: skeleton-handoff 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   @keyframes otp-shake {

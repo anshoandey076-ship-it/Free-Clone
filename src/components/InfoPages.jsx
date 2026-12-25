@@ -114,7 +114,7 @@ export function LegalView({ page = 'privacy', onBack, onSwitchPage }) {
           <button
             type="button"
             onClick={() => onSwitchPage('privacy')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer btn-lift btn-press btn-focus ${
               isPrivacy ? 'bg-white text-[#000000]' : 'bg-[#242424] text-white'
             }`}
           >
@@ -123,7 +123,7 @@ export function LegalView({ page = 'privacy', onBack, onSwitchPage }) {
           <button
             type="button"
             onClick={() => onSwitchPage('terms')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer btn-lift btn-press btn-focus ${
               !isPrivacy ? 'bg-white text-[#000000]' : 'bg-[#242424] text-white'
             }`}
           >

@@ -1,5 +1,5 @@
 import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
-import { X, Link2, Twitter, Facebook, MessageSquare, Instagram, QrCode, Share2, Heart, ListMusic, Music, Send } from 'lucide-react';
+import { X, Link2, Check, Twitter, Facebook, MessageSquare, Instagram, QrCode, Share2, Heart, ListMusic, Music, Send } from 'lucide-react';
 
 export default function ShareSheet({
   isOpen,
@@ -234,11 +234,16 @@ export default function ShareSheet({
               <span>Share via...</span>
             </button>
             <button
+              type="button"
               onClick={copyToClipboard}
-              className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors btn-lift btn-press btn-focus"
+              className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border transition-colors cursor-pointer btn-lift btn-press btn-focus ${
+                copied
+                  ? 'bg-[#1ED760]/15 border-[#1ED760] text-[#1ED760]'
+                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-white'
+              }`}
             >
-              <Link2 className="w-5 h-5 text-white" />
-              <span className="text-xs font-medium text-white">{copied ? 'Copied!' : 'Copy Link'}</span>
+              {copied ? <Check className="w-5 h-5 text-[#1ED760]" /> : <Link2 className="w-5 h-5 text-white" />}
+              <span className="text-xs font-medium">{copied ? 'Copied!' : 'Copy Link'}</span>
             </button>
             <button
               onClick={generateQRCode}
@@ -301,7 +306,7 @@ export default function ShareSheet({
                     href={social.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-11 h-11 rounded-full flex items-center justify-center text-white bg-[#242424] hover:opacity-90 transition-opacity"
+                    className="w-11 h-11 rounded-full flex items-center justify-center text-white bg-[#242424] hover:opacity-90 transition-opacity btn-lift btn-press btn-focus"
                     aria-label={`Share on ${social.name}`}
                   >
                     <social.icon className="w-5 h-5" />

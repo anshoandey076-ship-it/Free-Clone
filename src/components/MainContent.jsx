@@ -33,6 +33,7 @@ import { CountUpNumber, SpotlightCard, ScrollRevealSection } from './MotionPrimi
 import { GlidePillNav } from './GlideTabs';
 import ShowCard from './ShowCard';
 import TrackRow from './TrackRow';
+import { ArtistViewSkeleton } from './Skeleton';
 import {
   PodcastShowView,
   AccountView,
@@ -162,6 +163,7 @@ export default function MainContent({
   isLoadingAudio,
   user,
   syncStatus,
+  isOnline = true,
   audioQuality,
   playbackRate,
   onAudioQualityChange,
@@ -401,7 +403,7 @@ export default function MainContent({
                   key={pl.id}
                   type="button"
                   onClick={() => onNavigate({ type: 'playlist', id: pl.id })}
-                  className="text-left rounded-md p-4 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer"
+                  className="text-left rounded-md p-4 bg-[#1C1C1C] hover:bg-[#242424] transition-colors cursor-pointer btn-lift btn-press btn-focus"
                 >
                   <div className="w-10 h-10 rounded-md flex items-center justify-center mb-3 bg-[#242424]">
                     <ListMusic
@@ -1032,14 +1034,14 @@ export default function MainContent({
                   className="input h-[40px] rounded-md"
                 />
                 <div className="flex items-center gap-2">
-                  <button type="submit" className="btn-primary h-[36px] px-4">
+                  <button type="submit" className="btn-primary h-[36px] px-4 btn-lift btn-press btn-focus">
                     <Check className="w-3.5 h-3.5" />
                     <span>Save</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditingPlaylistId(null)}
-                    className="btn-tertiary h-[36px] px-3"
+                    className="btn-tertiary h-[36px] px-3 btn-lift btn-press btn-focus"
                   >
                     <X className="w-3.5 h-3.5" />
                     <span>Cancel</span>
@@ -1224,12 +1226,7 @@ export default function MainContent({
   // ARTIST VIEW
   if (activeView.type === 'artist') {
     if (artistLoading) {
-      return (
-        <div className="p-8 flex items-center gap-3 text-[#B3B3B3]">
-          <Loader2 className="w-5 h-5 animate-spin text-[#1ED760]" />
-          <span>Loading artist tracks...</span>
-        </div>
-      );
+      return <ArtistViewSkeleton />;
     }
 
     const artist = artistDetail?.artist;
@@ -1245,7 +1242,9 @@ export default function MainContent({
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Home</span>
           </button>
-          <p className="text-body-md text-[#B3B3B3]">Artist details unavailable.</p>
+          <p className="text-body-md text-[#B3B3B3]">
+            {isOnline ? 'Artist details unavailable.' : 'You are offline and this artist is not cached yet.'}
+          </p>
         </div>
       );
     }
@@ -1253,12 +1252,12 @@ export default function MainContent({
     const isFollowing = followedArtistIds.includes(artist.id);
 
     return (
-      <div className="pb-10 animate-fade-in">
+      <div className="pb-10 skeleton-handoff">
         <div className="bg-[#1C1C1C] border-b border-[#7C7C7C]/20 px-4 sm:px-6 lg:px-8 pt-6 pb-8">
           <button
             type="button"
             onClick={onGoBack || (() => onNavigate({ type: 'home' }))}
-            className="btn-tertiary px-0 mb-5"
+            className="btn-tertiary px-0 mb-5 btn-lift btn-press btn-focus"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
@@ -1810,7 +1809,7 @@ export default function MainContent({
               onRetry={onRetryHome}
             />
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4 skeleton-handoff">
               {trendingSongs.slice(0, 10).map((song) => (
                 <SongCard
                   key={song.id}
@@ -1866,7 +1865,7 @@ export default function MainContent({
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4 skeleton-handoff">
                 {popularArtists.slice(0, 6).map((artist) => (
                   <ArtistCard
                     key={artist.id}
