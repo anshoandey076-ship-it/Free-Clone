@@ -70,7 +70,7 @@ function sanitizeId(id) {
 function upgradeThumbnail(url) {
   if (!url) return '';
   if (url.includes('googleusercontent.com')) {
-    return url.replace(/=w\d+-h\d+[^&]*/, '=w226-h226-l90-rj');
+    return url.replace(/=w\d+-h\d+[^&]*/, '=w226-h226-l85-rw');
   }
   return url;
 }
@@ -122,7 +122,7 @@ function mapSongItem(item, fallbackGenre = 'YouTube Music') {
     artistId: primaryArtist?.channel_id || primaryArtist?.id || '',
     album: item.album?.name || 'Single',
     duration,
-    cover: pickThumbnail(item) || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+    cover: pickThumbnail(item) || `https://i.ytimg.com/vi_webp/${item.id}/hqdefault.webp`,
     genre: fallbackGenre,
   };
 }
@@ -159,7 +159,7 @@ async function pipedSearchFallback(query) {
         artistId: i.uploaderUrl?.split('/').pop() || '',
         album: 'YouTube Music',
         duration: Number(i.duration) || 0,
-        cover: i.thumbnail || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        cover: i.thumbnail || `https://i.ytimg.com/vi_webp/${id}/hqdefault.webp`,
         genre: 'Music',
       };
     });

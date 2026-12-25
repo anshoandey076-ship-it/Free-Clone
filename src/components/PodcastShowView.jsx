@@ -19,6 +19,9 @@ function EpisodeThumb({ src }) {
         <img
           src={src}
           alt=""
+          width={80}
+          height={80}
+          loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
@@ -109,7 +112,17 @@ export default function PodcastShowView({
         <div className="flex flex-col sm:flex-row sm:items-end gap-5">
           <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-md overflow-hidden bg-[#242424] shrink-0">
             {show.cover ? (
-              <img src={show.cover} alt={show.title} className="w-full h-full object-cover" />
+              <img
+                src={show.cover}
+                alt={show.title}
+                width={176}
+                height={176}
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-[#B3B3B3]">
                 <Podcast className="w-12 h-12" />

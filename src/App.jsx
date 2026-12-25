@@ -2322,7 +2322,10 @@ return (
 
         {/* Center Content Panel */}
         <main className="flex-1 min-w-0 md:p-2 h-full flex flex-col">
-          <div className="flex-1 bg-[#121212] md:rounded-md md:border md:border-[#7C7C7C]/20 overflow-y-auto flex flex-col">
+          <div
+            className="flex-1 bg-[#121212] md:rounded-md md:border md:border-[#7C7C7C]/20 overflow-y-auto flex flex-col"
+            style={{ scrollbarGutter: 'stable' }}
+          >
             <MemoTopBar
               searchQuery={searchQuery}
               searchInputRef={searchInputRef}

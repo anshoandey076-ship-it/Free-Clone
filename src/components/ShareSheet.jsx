@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import { X, Link2, Twitter, Facebook, MessageSquare, Instagram, QrCode, Share2, Heart, ListMusic, Music, Send } from 'lucide-react';
 
 export default function ShareSheet({
@@ -170,8 +170,16 @@ export default function ShareSheet({
             {type === 'track' && track && (
               <>
                 <img
-                  src={track.cover}
+                  src={toWebpThumb(track.cover, 128)}
                   alt={track.title}
+                  width={56}
+                  height={56}
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    const fb = getFallbackThumb(track.id);
+                    if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+                  }}
                   className="w-14 h-14 rounded-lg object-cover"
                 />
                 <div className="min-w-0 flex-1">
@@ -195,7 +203,15 @@ export default function ShareSheet({
               <>
                 <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1ED760]/30 to-[#121212] flex items-center justify-center overflow-hidden">
                   {artist.avatar ? (
-                    <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" />
+                    <img
+                      src={toWebpThumb(artist.avatar, 128)}
+                      alt={artist.name}
+                      width={56}
+                      height={56}
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <span className="text-2xl font-bold text-white">{artist.name[0]}</span>
                   )}
@@ -249,7 +265,9 @@ export default function ShareSheet({
                     <X className="w-5 h-5" />
                   </button>
                 </div>
-                <img src={qrCode} alt="QR Code" className="mx-auto mb-4" />
+                <div className="w-[220px] h-[220px] mx-auto mb-4 rounded-md bg-white/5 overflow-hidden flex items-center justify-center">
+                  <img src={qrCode} alt="QR Code" width={220} height={220} decoding="async" className="w-[220px] h-[220px] object-contain" />
+                </div>
                 <p className="text-sm text-[#B3B3B3]">Scan to open in VibeStream</p>
                 <button
                   onClick={copyToClipboard}

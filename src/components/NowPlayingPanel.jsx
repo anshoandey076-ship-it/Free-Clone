@@ -12,6 +12,7 @@ import {
   Mic2,
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 
 export default function NowPlayingPanel({
   isOpen,
@@ -65,11 +66,15 @@ export default function NowPlayingPanel({
               className="group relative aspect-square w-full rounded-md overflow-hidden bg-[#121212] cursor-pointer"
             >
               <img
-                src={currentSong.cover}
+                src={toWebpThumb(currentSong.cover, 360)}
                 alt={currentSong.title}
+                width={300}
+                height={300}
+                loading="eager"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
-                  const fb = `https://i.ytimg.com/vi/${currentSong.id}/hqdefault.jpg`;
+                  const fb = getFallbackThumb(currentSong.id);
                   if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
                 }}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -124,8 +129,13 @@ export default function NowPlayingPanel({
               <div className="p-3.5 flex items-center gap-3">
                 {artistInfo?.avatar ? (
                   <img
-                    src={artistInfo.avatar}
+                    src={toWebpThumb(artistInfo.avatar, 96)}
                     alt={currentSong.artist}
+                    width={48}
+                    height={48}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
                     className="w-12 h-12 rounded-full object-cover bg-[#282828] shrink-0"
                   />
                 ) : (
@@ -218,10 +228,15 @@ export default function NowPlayingPanel({
                   className="w-full flex items-center gap-3 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors text-left cursor-pointer group btn-lift btn-press btn-focus"
                 >
                   <img
-                    src={nextSong.cover}
+                    src={toWebpThumb(nextSong.cover, 96)}
                     alt={nextSong.title}
+                    width={40}
+                    height={40}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
-                      const fb = `https://i.ytimg.com/vi/${nextSong.id}/hqdefault.jpg`;
+                      const fb = getFallbackThumb(nextSong.id);
                       if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
                     }}
                     className="w-10 h-10 rounded-md object-cover bg-[#282828] shrink-0"

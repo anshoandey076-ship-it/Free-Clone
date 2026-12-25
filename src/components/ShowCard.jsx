@@ -16,6 +16,8 @@ export default function ShowCard({ show, onSelectShow }) {
           <img
             src={show.cover}
             alt={`${show.title} podcast cover`}
+            width={226}
+            height={226}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"

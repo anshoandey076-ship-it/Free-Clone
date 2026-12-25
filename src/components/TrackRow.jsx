@@ -1,8 +1,10 @@
 import React from 'react';
-import { Play, Pause, Trash2, Plus, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Play, Pause, Trash2, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import SongContextMenu from './SongContextMenu';
-import { LiquidHeartButton } from './MotionPrimitives';
+import { LiquidHeartButton, TitleLikeMorph } from './MotionPrimitives';
+import { PlusPlaylistButton } from './PlaylistSuggestPopover';
 
 export default function TrackRow({
   song,
@@ -20,6 +22,7 @@ export default function TrackRow({
   onAddToQueue,
   onPlayNext,
   onAddSongToPlaylistMenu,
+  onOpenCreatePlaylist,
   onMoveUp,
   onMoveDown,
 }) {
@@ -73,15 +76,17 @@ export default function TrackRow({
       {/* Cover + Title + Artist */}
       <div className="flex items-center gap-3 min-w-0">
         <img
-          src={song.cover}
+          src={toWebpThumb(song.cover, 96)}
           alt={song.title}
+          width={40}
+          height={40}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           onError={(e) => {
             if (!e.currentTarget.dataset.fallback) {
               e.currentTarget.dataset.fallback = '1';
-              e.currentTarget.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
+              e.currentTarget.src = getFallbackThumb(song.id);
             } else {
               e.currentTarget.style.visibility = 'hidden';
             }
@@ -89,13 +94,16 @@ export default function TrackRow({
           className="w-10 h-10 rounded-sm object-cover shrink-0 bg-[#121212]"
         />
         <div className="min-w-0">
-          <p
-            className={`text-sm font-semibold truncate ${
-              isCurrent ? 'text-[#1ED760]' : 'text-white'
-            }`}
-          >
-            {song.title}
-          </p>
+          <div className="flex items-center gap-1 min-w-0">
+            <p
+              className={`text-sm font-semibold truncate ${
+                isCurrent ? 'text-[#1ED760]' : 'text-white'
+              }`}
+            >
+              {song.title}
+            </p>
+            <TitleLikeMorph liked={isLiked} onLike={() => onToggleLike(song)} />
+          </div>
           {song.artistId ? (
             <button
               type="button"
@@ -133,19 +141,15 @@ export default function TrackRow({
           }`}
         />
 
-        {onAddToPlaylist && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAddToPlaylist(song);
-            }}
+        {onAddSongToPlaylistMenu && (
+          <PlusPlaylistButton
+            song={song}
+            playlists={playlists}
+            onAdd={(playlistId, s) => onAddSongToPlaylistMenu(playlistId, s)}
+            onOpenCreate={onOpenCreatePlaylist}
             title="Add to playlist"
-            aria-label="Add to playlist"
-            className="p-1.5 rounded-full text-[#B3B3B3] hover:text-[#1ED760] hover:bg-white/10 transition-colors cursor-pointer btn-lift btn-press btn-focus"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
+            className="p-1.5"
+          />
         )}
 
         {onMoveUp && (
@@ -202,6 +206,7 @@ export default function TrackRow({
           onAddToPlaylist={onAddSongToPlaylistMenu}
           onSelectArtist={onSelectArtist}
           onToggleLike={onToggleLike}
+          onOpenCreatePlaylist={onOpenCreatePlaylist}
         />
 
         <span className="text-xs text-[#B3B3B3] tabular-nums w-10 text-right">
@@ -211,6 +216,3 @@ export default function TrackRow({
     </div>
   );
 }
-
-
-

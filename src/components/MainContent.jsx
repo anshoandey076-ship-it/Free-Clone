@@ -42,6 +42,7 @@ import {
 } from './lazyViews';
 import { SECTION_TITLES } from '../lib/routes';
 import { formatTime } from '../data/musicData';
+import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -1576,16 +1577,18 @@ export default function MainContent({
           >
             <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-md overflow-hidden shrink-0 bg-[#121212]">
               <img
-                src={featuredSong.cover}
+                src={toWebpThumb(featuredSong.cover, 256)}
                 alt={featuredSong.title}
                 width={128}
                 height={128}
                 loading="eager"
+                fetchPriority="high"
                 decoding="async"
+                referrerPolicy="no-referrer"
                 onError={(e) => {
                   if (!e.currentTarget.dataset.fallback) {
                     e.currentTarget.dataset.fallback = '1';
-                    e.currentTarget.src = `https://i.ytimg.com/vi/${featuredSong.id}/hqdefault.jpg`;
+                    e.currentTarget.src = getFallbackThumb(featuredSong.id);
                   }
                 }}
                 className="w-full h-full object-cover"

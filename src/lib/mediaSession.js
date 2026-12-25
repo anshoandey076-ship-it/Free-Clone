@@ -25,10 +25,12 @@ export function getArtworkList(song) {
   if (song.cover) {
     const isGoogle = song.cover.includes('googleusercontent.com');
     for (const sz of sizes) {
+      const src = isGoogle ? buildArtworkUrl(song.cover, sz) : song.cover;
+      const isWebp = src.includes('.webp') || /-rw(?:$|[?#&])/.test(src);
       artwork.push({
-        src: isGoogle ? buildArtworkUrl(song.cover, sz) : song.cover,
+        src,
         sizes: `${sz}x${sz}`,
-        type: 'image/jpeg',
+        type: isWebp ? 'image/webp' : 'image/jpeg',
       });
     }
   }

@@ -22,6 +22,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import { LiquidHeartButton } from './MotionPrimitives';
 
 const SPEED_OPTIONS = [1, 1.25, 1.5, 2];
@@ -91,11 +92,14 @@ export default function PlayerBar({
             <>
               <div className="relative shrink-0">
                 <img
-                  src={currentSong.cover}
+                  src={toWebpThumb(currentSong.cover, 96)}
                   alt={currentSong.title}
+                  width={48}
+                  height={48}
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={(e) => {
-                    const fb = `https://i.ytimg.com/vi/${currentSong.id}/hqdefault.jpg`;
+                    const fb = getFallbackThumb(currentSong.id);
                     if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
                   }}
                   className={`w-12 h-12 rounded-sm object-cover bg-[#1C1C1C] transition-colors ${
@@ -401,11 +405,14 @@ export default function PlayerBar({
             {currentSong ? (
               <>
                 <img
-                  src={currentSong.cover}
+                  src={toWebpThumb(currentSong.cover, 96)}
                   alt={currentSong.title}
+                  width={40}
+                  height={40}
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={(e) => {
-                    const fb = `https://i.ytimg.com/vi/${currentSong.id}/hqdefault.jpg`;
+                    const fb = getFallbackThumb(currentSong.id);
                     if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
                   }}
                   className="w-10 h-10 rounded-sm object-cover shrink-0 bg-[#1C1C1C]"

@@ -1,8 +1,10 @@
 import React from 'react';
 import { Play, Pause, Loader2 } from 'lucide-react';
 import { formatTime } from '../data/musicData';
+import { toWebpThumb, getFallbackThumb } from '../lib/imageUrl';
 import SongContextMenu from './SongContextMenu';
-import { LiquidHeartButton, SpotlightCard } from './MotionPrimitives';
+import { LiquidHeartButton, SpotlightCard, TitleLikeMorph } from './MotionPrimitives';
+import { PlusPlaylistButton } from './PlaylistSuggestPopover';
 
 export default function SongCard({
   song,
@@ -17,6 +19,7 @@ export default function SongCard({
   onAddToPlaylist,
   onAddToQueue,
   onPlayNext,
+  onOpenCreatePlaylist,
 }) {
   return (
     <SpotlightCard
@@ -31,15 +34,17 @@ export default function SongCard({
       {/* Album Art */}
       <div className="relative aspect-square w-full rounded-md overflow-hidden mb-2.5 bg-[#121212]">
         <img
-          src={song.cover}
+          src={toWebpThumb(song.cover, 226)}
           alt={`${song.title} album art`}
+          width={226}
+          height={226}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           onError={(e) => {
             if (!e.currentTarget.dataset.fallback) {
               e.currentTarget.dataset.fallback = '1';
-              e.currentTarget.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
+              e.currentTarget.src = getFallbackThumb(song.id);
             } else {
               e.currentTarget.style.visibility = 'hidden';
             }
@@ -90,13 +95,16 @@ export default function SongCard({
       {/* Metadata */}
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <h3
-            className={`text-label-md font-label font-spotify-ui text-[13px] leading-tight truncate ${
-              isCurrent ? 'text-[#1ED760]' : 'text-white'
-            }`}
-          >
-            {song.title}
-          </h3>
+          <div className="flex items-start gap-1 min-w-0 flex-1">
+            <h3
+              className={`text-label-md font-label font-spotify-ui text-[13px] leading-tight truncate ${
+                isCurrent ? 'text-[#1ED760]' : 'text-white'
+              }`}
+            >
+              {song.title}
+            </h3>
+            <TitleLikeMorph liked={isLiked} onLike={() => onToggleLike(song)} />
+          </div>
           {song.duration > 0 && (
             <span className="text-[11px] text-[#B3B3B3] shrink-0 pt-0.5 tabular-nums">
               {formatTime(song.duration)}
@@ -140,6 +148,15 @@ export default function SongCard({
             }`}
           />
 
+          <PlusPlaylistButton
+            song={song}
+            playlists={playlists}
+            onAdd={(playlistId, s) => onAddToPlaylist?.(playlistId, s)}
+            onOpenCreate={onOpenCreatePlaylist}
+            title="Add to playlist"
+            className="p-1.5"
+          />
+
           <SongContextMenu
             song={song}
             isLiked={isLiked}
@@ -149,6 +166,7 @@ export default function SongCard({
             onAddToPlaylist={onAddToPlaylist}
             onSelectArtist={onSelectArtist}
             onToggleLike={onToggleLike}
+            onOpenCreatePlaylist={onOpenCreatePlaylist}
           />
         </div>
       </div>

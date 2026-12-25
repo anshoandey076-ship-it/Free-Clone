@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Play, BadgeCheck } from 'lucide-react';
 import { SpotlightCard } from './MotionPrimitives';
+import { toWebpThumb } from '../lib/imageUrl';
 
 export default function ArtistCard({ artist, onSelectArtist, onPlayArtist }) {
   const [imgError, setImgError] = useState(false);
@@ -20,8 +21,10 @@ export default function ArtistCard({ artist, onSelectArtist, onPlayArtist }) {
       <div className="relative aspect-square w-full mb-3.5">
         {artist.avatar && !imgError ? (
           <img
-            src={artist.avatar}
+            src={toWebpThumb(artist.avatar, 226)}
             alt={artist.name}
+            width={226}
+            height={226}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
