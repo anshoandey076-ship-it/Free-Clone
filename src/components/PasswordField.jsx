@@ -194,7 +194,7 @@ export default function PasswordField({
           id={id}
           ref={inputRef}
           name={name}
-          type="password"
+          type={visible ? 'text' : 'password'}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}

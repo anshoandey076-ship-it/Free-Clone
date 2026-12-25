@@ -42,50 +42,61 @@ function Mascot({ typing, revealed }) {
       aria-hidden="true"
       className={`auth-mascot ${typing ? 'is-typing' : ''} ${revealed ? 'is-revealed' : ''}`}
     >
-      <svg viewBox="0 0 48 48" className="w-10 h-10" fill="none">
-        {/* VibeStream headphones */}
+      <svg viewBox="0 0 96 96" className="w-20 h-20" fill="none">
+        {/* Big black panda ears */}
+        <circle cx="24" cy="24" r="12" fill="#141414" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
+        <circle cx="72" cy="24" r="12" fill="#141414" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
+        <circle cx="24" cy="24" r="6" fill="#262626" />
+        <circle cx="72" cy="24" r="6" fill="#262626" />
+
+        {/* Chubby white panda head */}
+        <ellipse cx="48" cy="52" rx="31" ry="28" fill="#F8FAFC" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
+
+        {/* Cute rosy cheeks */}
+        <ellipse cx="26" cy="59" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.55" />
+        <ellipse cx="70" cy="59" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.55" />
+
+        {/* Panda eye patches */}
+        <ellipse cx="35" cy="48" rx="9" ry="10.5" transform="rotate(-14 35 48)" fill="#181818" />
+        <ellipse cx="61" cy="48" rx="9" ry="10.5" transform="rotate(14 61 48)" fill="#181818" />
+
+        {/* Expressive eyes */}
+        <g className="auth-mascot__eye auth-mascot__eye--left">
+          <circle cx="36" cy="47.5" r="4" fill="#FFFFFF" />
+          <circle cx="36.6" cy="47.2" r="2.1" fill="#111111" />
+          <circle cx="37.6" cy="46.1" r="0.9" fill="#FFFFFF" />
+        </g>
+        <g className="auth-mascot__eye auth-mascot__eye--right">
+          <circle cx="60" cy="47.5" r="4" fill="#FFFFFF" />
+          <circle cx="59.4" cy="47.2" r="2.1" fill="#111111" />
+          <circle cx="60.4" cy="46.1" r="0.9" fill="#FFFFFF" />
+        </g>
+
+        {/* Cute panda nose & smile */}
+        <ellipse cx="48" cy="57" rx="4.5" ry="3" fill="#181818" />
         <path
-          d="M8 25v-3a16 16 0 0 1 32 0v3"
-          stroke="#1ED760"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-        />
-        <rect x="4" y="21" width="5" height="9" rx="2.5" fill="#1ED760" />
-        <rect x="39" y="21" width="5" height="9" rx="2.5" fill="#1ED760" />
-        {/* Panda ears */}
-        <circle cx="13.5" cy="13" r="4.5" fill="#111111" stroke="rgba(255,255,255,0.22)" />
-        <circle cx="34.5" cy="13" r="4.5" fill="#111111" stroke="rgba(255,255,255,0.22)" />
-        {/* Panda face */}
-        <circle cx="24" cy="25.5" r="14.5" fill="#F4F4F5" stroke="rgba(255,255,255,0.25)" />
-        {/* Panda dark eye patches */}
-        <ellipse cx="18.2" cy="23.5" rx="4.2" ry="4.8" transform="rotate(-12 18.2 23.5)" fill="#181818" />
-        <ellipse cx="29.8" cy="23.5" rx="4.2" ry="4.8" transform="rotate(12 29.8 23.5)" fill="#181818" />
-        {/* Eyes (glow green, peek when Show is clicked) */}
-        <circle
-          className="auth-mascot__eye auth-mascot__eye--left"
-          cx="18.5"
-          cy="23.5"
-          r="2.1"
-          fill="#1ED760"
-        />
-        <circle
-          className="auth-mascot__eye auth-mascot__eye--right"
-          cx="29.5"
-          cy="23.5"
-          r="2.1"
-          fill="#1ED760"
-        />
-        {/* Panda nose & smile */}
-        <ellipse cx="24" cy="27.5" rx="2.2" ry="1.4" fill="#181818" />
-        <path
-          d="M21 30.8c1.7 1.7 4.3 1.7 6 0"
+          d="M42.5 62.5c2.2 2.4 3.7 2.4 5.5 0c1.8 2.4 3.3 2.4 5.5 0"
           stroke="#181818"
-          strokeWidth="1.7"
+          strokeWidth="2.1"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        {/* Animated panda paws covering eyes while typing, peeking one eye on Show */}
-        <ellipse className="auth-mascot__paw auth-mascot__paw--left" cx="18" cy="23.5" rx="5.5" ry="4.6" fill="#181818" stroke="rgba(255,255,255,0.25)" />
-        <ellipse className="auth-mascot__paw auth-mascot__paw--right" cx="30" cy="23.5" rx="5.5" ry="4.6" fill="#181818" stroke="rgba(255,255,255,0.25)" />
+
+        {/* Big panda hands/paws that slide up to cover eyes during password entry */}
+        <g className="auth-mascot__paw auth-mascot__paw--left">
+          <ellipse cx="34" cy="48" rx="12" ry="10.5" transform="rotate(-10 34 48)" fill="#181818" stroke="rgba(255,255,255,0.2)" strokeWidth="1.2" />
+          <circle cx="29" cy="46" r="2.2" fill="#323232" />
+          <circle cx="34" cy="44" r="2.2" fill="#323232" />
+          <circle cx="39" cy="46" r="2.2" fill="#323232" />
+          <ellipse cx="34" cy="51.5" rx="4.5" ry="3.2" fill="#323232" />
+        </g>
+        <g className="auth-mascot__paw auth-mascot__paw--right">
+          <ellipse cx="62" cy="48" rx="12" ry="10.5" transform="rotate(10 62 48)" fill="#181818" stroke="rgba(255,255,255,0.2)" strokeWidth="1.2" />
+          <circle cx="57" cy="46" r="2.2" fill="#323232" />
+          <circle cx="62" cy="44" r="2.2" fill="#323232" />
+          <circle cx="67" cy="46" r="2.2" fill="#323232" />
+          <ellipse cx="62" cy="51.5" rx="4.5" ry="3.2" fill="#323232" />
+        </g>
       </svg>
     </div>
   );
@@ -688,23 +699,8 @@ export default function AuthModal({
         onClick={(event) => event.stopPropagation()}
         className="privacy-glass w-full max-w-md rounded-2xl p-5 max-h-[calc(100dvh-32px)] overflow-y-auto"
       >
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div className="flex items-start gap-3">
-            <Mascot typing={passwordFocused && password.length > 0} revealed={revealed} />
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1ED760] bg-[#242424] border border-white/10 px-2.5 py-1 rounded-full mb-2">
-                <AudioLines className="w-3 h-3" />
-                <span>VibeStream Audio Pass</span>
-              </div>
-              <h2 id={`${FORM_ID}-title`} className="text-xl font-bold text-white leading-6">
-                {title}
-              </h2>
-              <p id={`${FORM_ID}-desc`} className="text-xs text-[#B3B3B3] mt-1">
-                {subtitle}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
+        <div className="relative mb-4">
+          <div className="flex items-center justify-end gap-1 mb-1">
             <button
               type="button"
               className="p-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/10 cursor-pointer btn-lift btn-press btn-focus"
@@ -729,6 +725,15 @@ export default function AuthModal({
             >
               <X className="w-5 h-5" />
             </button>
+          </div>
+          <div className="flex flex-col items-center text-center">
+            <Mascot typing={passwordFocused} revealed={revealed} />
+            <h2 id={`${FORM_ID}-title`} className="text-xl font-bold text-white leading-6 mt-3">
+              {title}
+            </h2>
+            <p id={`${FORM_ID}-desc`} className="text-xs text-[#B3B3B3] mt-1">
+              {subtitle}
+            </p>
           </div>
         </div>
 
@@ -888,45 +893,27 @@ export default function AuthModal({
                 </button>
               )}
 
-              <SlideToLogin
-                label={
-                  entry === 'demo'
-                    ? 'Slide to sign in'
-                    : mode === 'signup'
-                    ? 'Slide to create account'
-                    : 'Slide to sign in'
-                }
-                disabled={submitDisabled || googleLoading}
-                disabledReason={disabledReason}
-                loading={loading}
-                success={transitioning}
-                onComplete={() => handleSubmit({ preventDefault: () => {} })}
-              />
-
-              <MagneticButton containerRef={submitWrapRef} className="block w-full">
-                <ActionButton
-                  type="submit"
-                  loading={loading}
-                  success={transitioning}
+              <div>
+                <SlideToLogin
+                  label={
+                    entry === 'demo'
+                      ? 'Slide to sign in'
+                      : mode === 'signup'
+                      ? 'Slide to create account'
+                      : 'Slide to sign in'
+                  }
                   disabled={submitDisabled || googleLoading}
                   disabledReason={disabledReason}
-                  className="mt-1"
-                >
-                  {loading
-                    ? entry === 'demo'
-                      ? 'Signing in…'
-                      : mode === 'signup'
-                        ? 'Creating account…'
-                        : 'Signing in…'
-                    : transitioning
-                      ? 'Welcome back'
-                      : entry === 'demo'
-                        ? 'Sign in'
-                        : mode === 'signup'
-                          ? 'Create Free Account'
-                          : 'Sign In'}
-                </ActionButton>
-              </MagneticButton>
+                  loading={loading}
+                  success={transitioning}
+                  onComplete={() => handleSubmit({ preventDefault: () => {} })}
+                />
+                {submitDisabled && disabledReason && (
+                  <p className="mt-1.5 text-center text-[11px] text-[#B3B3B3]">
+                    {disabledReason}
+                  </p>
+                )}
+              </div>
             </form>
 
             {entry === 'email' && (
