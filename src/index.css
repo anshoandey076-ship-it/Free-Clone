@@ -327,26 +327,47 @@
 /* ---- DESIGN.md component utilities (layered so Tailwind utilities like hidden / md:hidden / pl-10 win) ---- */
 @layer components {
   /* ===== Button States (Part A) =====
+     Applied universally to every <button> and [role="button"] so no control is missed.
      All transforms are lift/press only; colors unchanged per design rules.
      Durations 150–400ms, transform/opacity only. */
 
-  /* 1. Default: already clickable (existing bg/cursor). */
-  /* 2. Hover: small lift (fine pointer only so touch taps never stick) */
-  .btn-lift {
-    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
+  /* 1. Default: clickable cursor + smooth transform/shadow/color transition */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
+
+  button:not(.btn-no-motion),
+  [role="button"]:not(.btn-no-motion),
+  .btn-lift {
+    transition:
+      transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      opacity 0.15s ease;
+  }
+
+  /* 2. Hover: small lift (fine pointer only so touch taps never stick) */
   @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):not(.btn-no-motion):hover,
+    [role="button"]:not([aria-disabled="true"]):not(.btn-no-motion):hover,
     .btn-lift:hover:not(:disabled) {
       transform: translateY(-1px);
     }
   }
 
   /* 3. Pressed: slight shrink on click */
+  button:not(:disabled):not(.btn-no-motion):active,
+  [role="button"]:not([aria-disabled="true"]):not(.btn-no-motion):active,
   .btn-press:active:not(:disabled) {
     transform: scale(0.96);
   }
 
   /* 4. Focus: clear ring for keyboard users */
+  button:focus-visible,
+  [role="button"]:focus-visible,
   .btn-focus:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.45), 0 0 0 1px rgba(30, 215, 96, 0.9);
@@ -417,11 +438,20 @@
 
   /* Reduced motion: cancel button motion transforms & loading/spin animations */
   @media (prefers-reduced-motion: reduce) {
-    .btn-lift:hover:not(:disabled) { transform: none !important; }
-    .btn-press:active:not(:disabled) { transform: none !important; }
+    button:not(:disabled):hover,
+    [role="button"]:not([aria-disabled="true"]):hover,
+    .btn-lift:hover:not(:disabled) {
+      transform: none !important;
+    }
+    button:not(:disabled):active,
+    [role="button"]:not([aria-disabled="true"]):active,
+    .btn-press:active:not(:disabled) {
+      transform: none !important;
+    }
     .btn-loading::after { animation: none !important; }
     .btn-success::after { animation: none !important; }
-    button:focus-visible {
+    button:focus-visible,
+    [role="button"]:focus-visible {
       box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.45) !important;
     }
   }
