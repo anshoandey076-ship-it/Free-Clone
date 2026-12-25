@@ -10,6 +10,7 @@ import {
   User,
   ShieldCheck,
   Check,
+  ChevronRight,
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
@@ -30,6 +31,7 @@ import GlideTabs from './GlideTabs';
 import ActionButton from './ActionButton';
 import MagneticButton from './MagneticButton';
 import { createAudioFeedback } from '../lib/audioFeedback';
+import { useButtonFeedback } from '../lib/useButtonFeedback';
 
 const INTERNAL_EMAIL_DOMAIN = 'mymusic.local';
 const FORM_ID = 'auth-modal';
@@ -40,41 +42,142 @@ function Mascot({ typing, revealed }) {
       aria-hidden="true"
       className={`auth-mascot ${typing ? 'is-typing' : ''} ${revealed ? 'is-revealed' : ''}`}
     >
-      <svg viewBox="0 0 48 48" className="w-9 h-9" fill="none">
-        {/* Cute headphone band + earcups */}
+      <svg viewBox="0 0 48 48" className="w-10 h-10" fill="none">
+        {/* VibeStream headphones */}
         <path
-          d="M9 24v-2a15 15 0 0 1 30 0v2"
+          d="M8 25v-3a16 16 0 0 1 32 0v3"
           stroke="#1ED760"
           strokeWidth="2.4"
           strokeLinecap="round"
         />
-        <rect x="5" y="21" width="5" height="9" rx="2.5" fill="#1ED760" />
-        <rect x="38" y="21" width="5" height="9" rx="2.5" fill="#1ED760" />
-        <circle cx="24" cy="25" r="16.5" fill="#242424" stroke="rgba(255,255,255,0.2)" />
+        <rect x="4" y="21" width="5" height="9" rx="2.5" fill="#1ED760" />
+        <rect x="39" y="21" width="5" height="9" rx="2.5" fill="#1ED760" />
+        {/* Panda ears */}
+        <circle cx="13.5" cy="13" r="4.5" fill="#111111" stroke="rgba(255,255,255,0.22)" />
+        <circle cx="34.5" cy="13" r="4.5" fill="#111111" stroke="rgba(255,255,255,0.22)" />
+        {/* Panda face */}
+        <circle cx="24" cy="25.5" r="14.5" fill="#F4F4F5" stroke="rgba(255,255,255,0.25)" />
+        {/* Panda dark eye patches */}
+        <ellipse cx="18.2" cy="23.5" rx="4.2" ry="4.8" transform="rotate(-12 18.2 23.5)" fill="#181818" />
+        <ellipse cx="29.8" cy="23.5" rx="4.2" ry="4.8" transform="rotate(12 29.8 23.5)" fill="#181818" />
+        {/* Eyes (glow green, peek when Show is clicked) */}
         <circle
           className="auth-mascot__eye auth-mascot__eye--left"
           cx="18.5"
-          cy="23"
-          r="2.4"
+          cy="23.5"
+          r="2.1"
           fill="#1ED760"
         />
         <circle
           className="auth-mascot__eye auth-mascot__eye--right"
           cx="29.5"
-          cy="23"
-          r="2.4"
+          cy="23.5"
+          r="2.1"
           fill="#1ED760"
         />
+        {/* Panda nose & smile */}
+        <ellipse cx="24" cy="27.5" rx="2.2" ry="1.4" fill="#181818" />
         <path
-          d="M19 30.5c2.6 2.4 7.4 2.4 10 0"
-          stroke="#ffffff"
-          strokeWidth="1.9"
+          d="M21 30.8c1.7 1.7 4.3 1.7 6 0"
+          stroke="#181818"
+          strokeWidth="1.7"
           strokeLinecap="round"
         />
-        {/* Animated paws covering eyes while typing, peeking one eye on Show */}
-        <ellipse className="auth-mascot__paw auth-mascot__paw--left" cx="18" cy="23.5" rx="5.5" ry="4.5" fill="#181818" stroke="rgba(255,255,255,0.25)" />
-        <ellipse className="auth-mascot__paw auth-mascot__paw--right" cx="30" cy="23.5" rx="5.5" ry="4.5" fill="#181818" stroke="rgba(255,255,255,0.25)" />
+        {/* Animated panda paws covering eyes while typing, peeking one eye on Show */}
+        <ellipse className="auth-mascot__paw auth-mascot__paw--left" cx="18" cy="23.5" rx="5.5" ry="4.6" fill="#181818" stroke="rgba(255,255,255,0.25)" />
+        <ellipse className="auth-mascot__paw auth-mascot__paw--right" cx="30" cy="23.5" rx="5.5" ry="4.6" fill="#181818" stroke="rgba(255,255,255,0.25)" />
       </svg>
+    </div>
+  );
+}
+
+function SlideToLogin({ label, disabled, disabledReason, loading, success, onComplete }) {
+  const trackRef = useRef(null);
+  const [dragPct, setDragPct] = useState(0);
+  const draggingRef = useRef(false);
+
+  const updateDrag = (clientX) => {
+    const el = trackRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const maxTravel = Math.max(1, rect.width - 44);
+    const offset = Math.min(Math.max(0, clientX - rect.left - 22), maxTravel);
+    const pct = Math.round((offset / maxTravel) * 100);
+    setDragPct(pct);
+    return pct;
+  };
+
+  const handlePointerDown = (e) => {
+    if (disabled || loading || success) return;
+    draggingRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    updateDrag(e.clientX);
+  };
+
+  const handlePointerMove = (e) => {
+    if (!draggingRef.current) return;
+    const pct = updateDrag(e.clientX);
+    if (pct >= 88) {
+      draggingRef.current = false;
+      setDragPct(100);
+      onComplete?.();
+    }
+  };
+
+  const handlePointerUp = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setDragPct(0);
+  };
+
+  const effectivePct = success || loading ? 100 : dragPct;
+
+  return (
+    <div
+      ref={trackRef}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      title={disabled ? disabledReason : `${label} (drag right or press Enter)`}
+      onKeyDown={(e) => {
+        if (!disabled && !loading && !success && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          setDragPct(100);
+          onComplete?.();
+        }
+      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      className={`relative h-11 rounded-full border overflow-hidden select-none flex items-center justify-center transition-colors ${
+        disabled
+          ? 'bg-[#181818] border-white/10 opacity-55 cursor-not-allowed'
+          : success
+          ? 'bg-[#1ED760] border-[#1ED760] text-black cursor-default'
+          : 'bg-[#161616] border-white/15 hover:border-[#1ED760]/50 cursor-grab active:cursor-grabbing'
+      }`}
+    >
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 bg-[#1ED760]/20 transition-[width] duration-75"
+        style={{ width: `${effectivePct}%` }}
+      />
+      <div
+        aria-hidden="true"
+        className={`absolute top-1 left-1 w-9 h-9 rounded-full flex items-center justify-center transition-[left,background-color] duration-100 ${
+          success ? 'bg-black text-[#1ED760]' : 'bg-[#1ED760] text-black shadow-md'
+        }`}
+        style={{ left: `calc(${effectivePct * 0.01} * (100% - 44px) + 4px)` }}
+      >
+        {success ? <Check className="w-4 h-4 stroke-[3]" /> : <ChevronRight className="w-4 h-4 stroke-[2.5]" />}
+      </div>
+      <span className={`relative z-[1] text-xs font-bold tracking-wide ${success ? 'text-black' : 'text-[#B3B3B3]'}`}>
+        {success ? 'Unlocked!' : loading ? 'Signing in…' : label}
+      </span>
     </div>
   );
 }
@@ -118,6 +221,7 @@ export default function AuthModal({
   const [revealed, setRevealed] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [muted, setMuted] = useState(false);
+  const sendOtpFeedback = useButtonFeedback(750);
 
   const feedback = useMemo(() => createAudioFeedback(), []);
   const dialogRef = useRef(null);
@@ -765,6 +869,8 @@ export default function AuthModal({
               {entry === 'email' && mode === 'signin' && (
                 <button
                   type="button"
+                  data-loading={sendOtpFeedback.isLoading || undefined}
+                  data-success={sendOtpFeedback.isSuccess || undefined}
                   onClick={() => {
                     const target = normalizeEmail(email);
                     if (!target) {
@@ -773,13 +879,29 @@ export default function AuthModal({
                       return;
                     }
                     setError('');
-                    beginOtpForEmail(target, 'signin');
+                    sendOtpFeedback.run(() => beginOtpForEmail(target, 'signin'));
                   }}
-                  className="text-xs font-semibold text-[#1ED760] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1ED760]/10 hover:bg-[#1ED760]/20 border border-[#1ED760]/30 text-xs font-semibold text-[#1ED760] cursor-pointer btn-lift btn-press btn-focus"
                 >
-                  Sign in with email code
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Send email code</span>
                 </button>
               )}
+
+              <SlideToLogin
+                label={
+                  entry === 'demo'
+                    ? 'Slide to sign in'
+                    : mode === 'signup'
+                    ? 'Slide to create account'
+                    : 'Slide to sign in'
+                }
+                disabled={submitDisabled || googleLoading}
+                disabledReason={disabledReason}
+                loading={loading}
+                success={transitioning}
+                onComplete={() => handleSubmit({ preventDefault: () => {} })}
+              />
 
               <MagneticButton containerRef={submitWrapRef} className="block w-full">
                 <ActionButton

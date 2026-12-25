@@ -203,11 +203,25 @@ export default function PasswordField({
           disabled={disabled}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy}
-          className="password-field__input"
+          className="password-field__input !pr-4"
           spellCheck={false}
         />
+      </div>
 
-        <div className="password-field__actions">
+      {/* Show Password & AI Password Generator below the password input box */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[11px] font-semibold text-[#E5E5E5] hover:text-white transition-colors btn-lift btn-press btn-focus"
+          onClick={toggleReveal}
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-pressed={visible}
+        >
+          {visible ? <EyeOff className="w-3.5 h-3.5 text-[#1ED760]" /> : <Eye className="w-3.5 h-3.5 text-[#B3B3B3]" />}
+          <span>{visible ? 'Hide password' : 'Show password'}</span>
+        </button>
+
+        <div className="flex items-center gap-1.5">
           {showStrength && (
             <button
               type="button"
@@ -222,23 +236,15 @@ export default function PasswordField({
           )}
           <button
             type="button"
-            className="password-field__icon-btn"
-            onClick={toggleReveal}
-            aria-label={visible ? 'Hide password' : 'Show password'}
-            aria-pressed={visible}
-          >
-            {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            className="password-field__icon-btn"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1ED760]/10 hover:bg-[#1ED760]/20 border border-[#1ED760]/30 text-[11px] font-semibold text-[#1ED760] transition-colors btn-lift btn-press btn-focus"
             onClick={openGenerator}
             title="Generate a strong password"
             aria-label="Customize generated password"
             aria-expanded={generatorOpen}
             aria-haspopup="dialog"
           >
-            <Sparkles className="w-4 h-4" />
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI Password</span>
           </button>
         </div>
       </div>

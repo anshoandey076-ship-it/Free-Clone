@@ -37,6 +37,26 @@ export default function OtpInput({
     }
   }, [canSubmit, onSubmit]);
 
+  // Progressive WebOTP auto-fill when supported on mobile browsers
+  useEffect(() => {
+    if (disabled || submitting || !('OTPCredential' in window) || !navigator.credentials?.get) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    navigator.credentials
+      .get({ otp: { transport: ['sms'] }, signal: controller.signal })
+      .then((cred) => {
+        if (cred?.code) {
+          const next = normalizeOtp(cred.code);
+          if (next) onChange(next);
+        }
+      })
+      .catch(() => {
+        /* ignore unsupported or aborted WebOTP */
+      });
+    return () => controller.abort();
+  }, [disabled, submitting, onChange]);
+
   const handleChange = (event) => {
     const next = normalizeOtp(event.target.value);
     if (next !== value) onChange(next);

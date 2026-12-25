@@ -43,6 +43,11 @@ export default function GlideTabs({
     };
   }, [measure]);
 
+  const activeIndex = Math.max(
+    0,
+    tabs.findIndex((t) => t.id === value)
+  );
+
   return (
     <div
       ref={trackRef}
@@ -54,8 +59,8 @@ export default function GlideTabs({
         className="glide-tabs__pill"
         aria-hidden="true"
         style={{
-          width: indicator.width,
-          transform: `translateX(${indicator.left}px) scaleX(${indicator.width / Math.max(1, indicator.baseWidth)})`,
+          width: `${100 / Math.max(1, tabs.length)}%`,
+          transform: `translateX(${activeIndex * 100}%)`,
         }}
       />
       {tabs.map((tab) => {
