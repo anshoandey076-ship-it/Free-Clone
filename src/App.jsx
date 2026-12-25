@@ -251,13 +251,16 @@ const [syncError, setSyncError] = useState(null);
   const [playerMode, setPlayerMode] = useState('hidden'); // 'hidden' | 'fullscreen' | 'island'
   const playerModeRef = useRef('hidden');
   const [isMorphing, setIsMorphing] = useState(false);
+  const [islandVisible, setIslandVisible] = useState(false);
   const morphTimeoutRef = useRef(null);
+  const islandRevealRef = useRef(null);
   useEffect(() => {
     playerModeRef.current = playerMode;
   }, [playerMode]);
   useEffect(() => {
     return () => {
       if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+      if (islandRevealRef.current) clearTimeout(islandRevealRef.current);
     };
   }, []);
   const triggerIslandMorph = useCallback(() => {
@@ -268,15 +271,22 @@ const [syncError, setSyncError] = useState(null);
     if (reduceMotion) {
       setPlayerMode('island');
       setIsMorphing(false);
+      setIslandVisible(true);
       return;
     }
     if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+    if (islandRevealRef.current) clearTimeout(islandRevealRef.current);
     setIsMorphing(true);
+    setIslandVisible(false);
+    islandRevealRef.current = window.setTimeout(() => {
+      setIslandVisible(true);
+      islandRevealRef.current = null;
+    }, 280);
     morphTimeoutRef.current = window.setTimeout(() => {
       setPlayerMode('island');
       setIsMorphing(false);
       morphTimeoutRef.current = null;
-    }, 320);
+    }, 420);
   }, []);
   const [nowPlayingPanelOpen, setNowPlayingPanelOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -2716,15 +2726,20 @@ return (
           <DynamicIsland
             currentSong={currentSong}
             isPlaying={isPlaying}
+            morphHidden={isMorphing && !islandVisible}
             onTogglePlay={handleTogglePlay}
             onExpand={() => {
               if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+              if (islandRevealRef.current) clearTimeout(islandRevealRef.current);
               setIsMorphing(false);
+              setIslandVisible(false);
               setPlayerMode('fullscreen');
             }}
             onClose={() => {
               if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+              if (islandRevealRef.current) clearTimeout(islandRevealRef.current);
               setIsMorphing(false);
+              setIslandVisible(false);
               setPlayerMode('hidden');
             }}
           />
@@ -2738,7 +2753,9 @@ return (
             isCollapsing={isMorphing}
             onClose={() => {
               if (morphTimeoutRef.current) clearTimeout(morphTimeoutRef.current);
+              if (islandRevealRef.current) clearTimeout(islandRevealRef.current);
               setIsMorphing(false);
+              setIslandVisible(false);
               setPlayerMode('hidden');
             }}
             onCollapse={triggerIslandMorph}

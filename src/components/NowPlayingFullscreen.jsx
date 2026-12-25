@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import {
   X,
   ListMusic,
@@ -67,6 +67,9 @@ export default function NowPlayingFullscreen({
   const progressRef = useRef(null);
   const upNextRef = useRef(null);
   const sleepRef = useRef(null);
+  const shellRef = useRef(null);
+  const chromeRef = useRef(null);
+  const artworkBoxRef = useRef(null);
   const [showLyrics, setShowLyrics] = useState(false);
   const [lyricsState, setLyricsState] = useState({ loading: false, synced: [], plain: '', error: '' });
 
@@ -120,6 +123,132 @@ export default function NowPlayingFullscreen({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, currentTime, volume, onCollapse, onSeek, onVolumeChange, onTogglePlay]);
 
+  // Coordinate-tracked FLIP + clip-path morph directly into the live Dynamic Island pill
+  useLayoutEffect(() => {
+    if (!isOpen || !isCollapsing) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) return;
+
+    const shell = shellRef.current;
+    const chrome = chromeRef.current;
+    const artwork = artworkBoxRef.current;
+    if (!shell) return;
+
+    const animations = [];
+    const rafId = requestAnimationFrame(() => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const islandEl = document.querySelector('[data-dynamic-island="true"]');
+      const islandArtEl = document.querySelector('[data-island-artwork="true"]');
+      const targetRect = islandEl?.getBoundingClientRect() || {
+        left: Math.max(12, vw / 2 - 145),
+        top: 12,
+        width: Math.min(290, vw - 24),
+        height: 48,
+      };
+      const topInset = Math.max(0, targetRect.top);
+      const rightInset = Math.max(0, vw - (targetRect.left + targetRect.width));
+      const bottomInset = Math.max(0, vh - (targetRect.top + targetRect.height));
+      const leftInset = Math.max(0, targetRect.left);
+
+      animations.push(
+        shell.animate(
+          [
+            {
+              clipPath: 'inset(0px 0px 0px 0px round 0px)',
+              opacity: 1,
+              offset: 0,
+            },
+            {
+              clipPath: `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px round 9999px)`,
+              opacity: 1,
+              offset: 0.78,
+            },
+            {
+              clipPath: `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px round 9999px)`,
+              opacity: 0,
+              offset: 1,
+            },
+          ],
+          {
+            duration: 420,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards',
+          }
+        )
+      );
+
+      if (chrome) {
+        animations.push(
+          chrome.animate(
+            [
+              { opacity: 1, transform: 'translateY(0)' },
+              { opacity: 0, transform: 'translateY(-10px)' },
+            ],
+            {
+              duration: 180,
+              easing: 'cubic-bezier(0.4, 0, 1, 1)',
+              fill: 'forwards',
+            }
+          )
+        );
+      }
+
+      if (artwork) {
+        const startRect = artwork.getBoundingClientRect();
+        const artTarget = islandArtEl?.getBoundingClientRect() || {
+          left: targetRect.left + 10,
+          top: targetRect.top + (targetRect.height - 32) / 2,
+          width: 32,
+          height: 32,
+        };
+        if (startRect.width > 0 && artTarget.width > 0) {
+          const dx =
+            artTarget.left + artTarget.width / 2 - (startRect.left + startRect.width / 2);
+          const dy =
+            artTarget.top + artTarget.height / 2 - (startRect.top + startRect.height / 2);
+          const scale = artTarget.width / startRect.width;
+          animations.push(
+            artwork.animate(
+              [
+                {
+                  transform: 'translate3d(0, 0, 0) scale(1)',
+                  borderRadius: '6px',
+                  opacity: 1,
+                  offset: 0,
+                },
+                {
+                  transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`,
+                  borderRadius: `${Math.round(8 / scale)}px`,
+                  opacity: 1,
+                  offset: 0.84,
+                },
+                {
+                  transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`,
+                  borderRadius: `${Math.round(8 / scale)}px`,
+                  opacity: 0,
+                  offset: 1,
+                },
+              ],
+              {
+                duration: 410,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'forwards',
+              }
+            )
+          );
+        }
+      }
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      animations.forEach((anim) => anim.cancel());
+    };
+  }, [isOpen, isCollapsing]);
+
   if (!isOpen || !currentSong) return null;
 
   const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat;
@@ -137,8 +266,9 @@ export default function NowPlayingFullscreen({
 
   return (
     <div
+      ref={shellRef}
       className={`fixed inset-0 z-50 bg-[#0a0a0a] flex flex-col overflow-hidden ${
-        isCollapsing ? 'animate-fullscreen-to-island' : 'animate-fullscreen-enter'
+        isCollapsing ? 'pointer-events-none' : 'animate-fullscreen-enter'
       }`}
       role="dialog"
       aria-modal="true"
@@ -161,7 +291,10 @@ export default function NowPlayingFullscreen({
       </div>
 
       {/* Top Bar */}
-      <div className="flex items-center justify-between px-4 py-4 z-10 bg-gradient-to-b from-black/75 via-black/40 to-transparent">
+      <div
+        ref={chromeRef}
+        className="flex items-center justify-between px-4 py-4 z-10 bg-gradient-to-b from-black/75 via-black/40 to-transparent"
+      >
         <button
           type="button"
           onClick={onCollapse}
@@ -186,10 +319,14 @@ export default function NowPlayingFullscreen({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden z-[1]">
+      <div
+        className={`flex-1 ${
+          isCollapsing ? 'overflow-visible z-20' : 'overflow-y-auto overflow-x-hidden z-[1]'
+        }`}
+      >
         {/* Artwork */}
         <div className="flex items-center justify-center px-8 pt-4 pb-4">
-          <div className="relative w-full max-w-xs aspect-square">
+          <div ref={artworkBoxRef} className="relative w-full max-w-xs aspect-square overflow-hidden rounded-md">
             <img
               src={toWebpThumb(currentSong.cover, 480)}
               alt={currentSong.title}
@@ -211,6 +348,13 @@ export default function NowPlayingFullscreen({
           </div>
         </div>
 
+        <div
+          className={
+            isCollapsing
+              ? 'opacity-0 -translate-y-2 transition-[opacity,transform] duration-150 ease-out'
+              : ''
+          }
+        >
         {/* Track Info */}
         <div className="px-6 pb-4 text-center space-y-2">
           {currentSong.artistId && (
@@ -527,6 +671,7 @@ export default function NowPlayingFullscreen({
             </div>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

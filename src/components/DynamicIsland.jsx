@@ -31,6 +31,7 @@ export default function DynamicIsland({
   onTogglePlay,
   onExpand,
   onClose,
+  morphHidden = false,
 }) {
   // Persisted (dragged) position in viewport coordinates; null = default top-center
   const [pos, setPos] = useState(readStoredPosition);
@@ -148,14 +149,17 @@ export default function DynamicIsland({
 
   if (!currentSong) return null;
 
-  const style =
-    pos != null
+  const style = {
+    ...(pos != null
       ? { left: pos.x, top: pos.y, transform: 'none', animation: 'none' }
-      : undefined;
+      : {}),
+    ...(morphHidden ? { opacity: 0, pointerEvents: 'none' } : {}),
+  };
 
   return (
     <div
       ref={islandRef}
+      data-dynamic-island="true"
       role="button"
       tabIndex={0}
       aria-label={`Now playing: ${currentSong.title} by ${currentSong.artist}. Drag to move, press Enter to expand.`}
@@ -182,7 +186,10 @@ export default function DynamicIsland({
       }`}
       style={style}
     >
-      <div className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0">
+      <div
+        data-island-artwork="true"
+        className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0"
+      >
         <img
           src={toWebpThumb(currentSong.cover, 96)}
           alt=""
