@@ -53,9 +53,9 @@ function musicApiPlugin() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: process.env.VITE_CDN_BASE || '/',
-  plugins: [react(), tailwindcss(), musicApiPlugin(), brotliPrecompressPlugin()],
+  plugins: [react(), tailwindcss(), musicApiPlugin(), ...(mode === 'native' ? [] : [brotliPrecompressPlugin()])],
   server: {
     port: 3001,
     strictPort: true,
@@ -75,4 +75,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

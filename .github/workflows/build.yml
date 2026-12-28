@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 env:
@@ -113,8 +116,8 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Build web assets
-        run: npm run build
+      - name: Build native web assets
+        run: npm run build:native
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
