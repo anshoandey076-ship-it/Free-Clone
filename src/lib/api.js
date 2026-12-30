@@ -171,11 +171,11 @@ bypass the cache for a single request. Pass `opts.skipDedup = true` to allow
 concurrent duplicate fetches.
 */
 
-const CACHE_TTL_SEARCH = 5 * 60 * 1000;
-const CACHE_TTL_STATIC = 5 * 60 * 1000;
-const STALE_GRACE_MS = 10 * 60 * 1000;
+const CACHE_TTL_SEARCH = 15 * 60 * 1000;
+const CACHE_TTL_STATIC = 10 * 60 * 1000;
+const STALE_GRACE_MS = 60 * 60 * 1000;
 const SEARCH_STORAGE_KEY = 'vibestream_search_cache_v1';
-const MAX_PERSISTED_SEARCHES = 25;
+const MAX_PERSISTED_SEARCHES = 60;
 
 const cache = new Map(); // key => { data, expiry }
 const inFlight = new Map(); // key => Promise

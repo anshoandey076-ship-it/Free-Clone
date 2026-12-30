@@ -1,0 +1,62 @@
+name: Keep-Alive (Render & Supabase)
+
+on:
+  schedule:
+    # Ping Render every 10 minutes so the free-tier audio API stays warm (Render sleeps after 15m).
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping-services:
+    name: Ping Render & Supabase
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Load service URLs from build workflow
+        id: config
+        run: |
+          API_URL=$(grep -E '^\s*VITE_API_BASE_URL:' .github/workflows/build.yml | head -n1 | sed -E 's/^[^:]+:\s*//' | tr -d '\r')
+          SB_URL=$(grep -E '^\s*VITE_SUPABASE_URL:' .github/workflows/build.yml | head -n1 | sed -E 's/^[^:]+:\s*//' | tr -d '\r')
+          echo "api_url=${API_URL%/}" >> "$GITHUB_OUTPUT"
+          echo "supabase_url=${SB_URL%/}" >> "$GITHUB_OUTPUT"
+
+      - name: Wake Render audio backend (/health)
+        env:
+          API_URL: ${{ steps.config.outputs.api_url }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "VITE_API_BASE_URL not found in build.yml"
+            exit 1
+          fi
+          echo "Pinging Render health endpoint..."
+          curl -fsS --max-time 30 --retry 2 --retry-delay 5 "$API_URL/health"
+          echo ""
+
+      - name: Keep Supabase database active (periodic or manual dispatch)
+        if: github.event_name == 'workflow_dispatch' || endsWith(github.run_number, '0')
+        env:
+          SUPABASE_URL: ${{ steps.config.outputs.supabase_url }}
+          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "Skipping Supabase ping: URL or VITE_SUPABASE_PUBLISHABLE_KEY secret is not set."
+            exit 0
+          fi
+          echo "Pinging Supabase keepalive table..."
+          HTTP_CODE=$(curl -sS --max-time 20 -o /tmp/sb_resp.txt -w "%{http_code}" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            "$SUPABASE_URL/rest/v1/keepalive?select=id&limit=1")
+          echo "Supabase HTTP status: $HTTP_CODE"
+          cat /tmp/sb_resp.txt
+          echo ""
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "Supabase keepalive failed. Run supabase/migrations/20261230_add_keepalive.sql in Supabase SQL Editor."
+            exit 1
+          fi

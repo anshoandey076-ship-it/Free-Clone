@@ -32,12 +32,18 @@ const inFlightExtractions = new Map();
 const streamCandidateCache = new Map();
 const STREAM_CANDIDATE_TTL_MS = 20 * 60 * 1000;
 
-const HOME_TTL_MS = 10 * 60 * 1000;
+const HOME_TTL_MS = 15 * 60 * 1000;
 const AUDIO_CACHE_DIR = path.join(os.tmpdir(), 'catalyst-audio-cache');
+const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const PIPED_INSTANCES = (process.env.PIPED_API_INSTANCES || 'https://api.piped.private.coffee')
+  .split(',')
+  .map((s) => s.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
-// Simple LRU eviction for unbounded caches. Caps at ~200 entries; oldest
+// Simple LRU eviction for unbounded caches. Caps at ~500 entries; oldest
 // (first-inserted) entry is evicted when full. Uses Map's insertion-order.
-const LRU_MAX = 200;
+const LRU_MAX = 500;
 function setWithEviction(cache, key, value) {
   if (cache.size >= LRU_MAX) {
     const firstKey = cache.keys().next().value;
@@ -143,28 +149,70 @@ function mapArtistItem(item) {
 }
 
 async function pipedSearchFallback(query) {
-  const res = await fetch(
-    `https://api.piped.private.coffee/search?q=${encodeURIComponent(query)}&filter=music_songs`,
-    { signal: AbortSignal.timeout(7000) }
-  );
-  if (!res.ok) throw new Error(`Piped search failed: ${res.status}`);
-  const data = await res.json();
-  const songs = (data.items || [])
-    .filter((i) => i.url?.includes('v='))
-    .map((i) => {
-      const id = i.url.split('v=')[1]?.split('&')[0];
+  let lastErr = new Error('No Piped instances configured');
+  for (const base of PIPED_INSTANCES) {
+    try {
+      const res = await fetch(
+        `${base}/search?q=${encodeURIComponent(query)}&filter=music_songs`,
+        { headers: { 'User-Agent': BROWSER_USER_AGENT }, signal: AbortSignal.timeout(7000) }
+      );
+      if (!res.ok) throw new Error(`Piped search failed (${base}): ${res.status}`);
+      const data = await res.json();
+      const songs = (data.items || [])
+        .filter((i) => i.url?.includes('v='))
+        .map((i) => {
+          const id = i.url.split('v=')[1]?.split('&')[0];
+          return {
+            id,
+            title: i.title || 'Unknown Track',
+            artist: i.uploaderName || 'Unknown Artist',
+            artistId: i.uploaderUrl?.split('/').pop() || '',
+            album: 'YouTube Music',
+            duration: Number(i.duration) || 0,
+            cover: i.thumbnail || `https://i.ytimg.com/vi_webp/${id}/hqdefault.webp`,
+            genre: 'Music',
+          };
+        });
+      if (songs.length > 0) return { songs, artists: [] };
+    } catch (err) {
+      lastErr = err;
+      console.warn('[musicApi] Piped search fallback error:', err.message);
+    }
+  }
+  throw lastErr;
+}
+
+async function pipedAudioFallback(videoId) {
+  let lastErr = new Error('No Piped instances configured');
+  for (const base of PIPED_INSTANCES) {
+    try {
+      const res = await fetch(`${base}/streams/${encodeURIComponent(videoId)}`, {
+        headers: { 'User-Agent': BROWSER_USER_AGENT },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!res.ok) throw new Error(`Piped stream HTTP ${res.status}`);
+      const data = await res.json();
+      const audioStreams = (data.audioStreams || []).filter((s) => s?.url && !s.videoOnly);
+      if (!audioStreams.length) throw new Error('Piped returned no audio streams');
+      // Prefer M4A/MP4 for broadest browser + WebView2 compatibility, then highest bitrate
+      audioStreams.sort((a, b) => {
+        const aM4a = /mp4|m4a|aac/i.test(a.mimeType || a.format || '') ? 1 : 0;
+        const bM4a = /mp4|m4a|aac/i.test(b.mimeType || b.format || '') ? 1 : 0;
+        if (aM4a !== bM4a) return bM4a - aM4a;
+        return (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0);
+      });
+      const best = audioStreams[0];
       return {
-        id,
-        title: i.title || 'Unknown Track',
-        artist: i.uploaderName || 'Unknown Artist',
-        artistId: i.uploaderUrl?.split('/').pop() || '',
-        album: 'YouTube Music',
-        duration: Number(i.duration) || 0,
-        cover: i.thumbnail || `https://i.ytimg.com/vi_webp/${id}/hqdefault.webp`,
-        genre: 'Music',
+        url: best.url,
+        duration: Number(data.duration) || 0,
+        title: data.title || '',
+        source: 'piped',
       };
-    });
-  return { songs, artists: [] };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 }
 
 export async function searchMusic(query) {
@@ -334,7 +382,7 @@ async function resolveStreamCandidate(videoId) {
       }
 
       const probe = await fetch(url, {
-        headers: { Range: 'bytes=0-1023' },
+        headers: { Range: 'bytes=0-1023', 'User-Agent': BROWSER_USER_AGENT },
         signal: AbortSignal.timeout(3000),
       });
       if (!probe.ok && probe.status !== 206) {
@@ -387,6 +435,17 @@ async function resolveStreamCandidate(videoId) {
     errors.push('yt-dlp(-g): returned empty URL');
   } catch (err) {
     const msg = err.code === 'ENOENT' ? 'yt-dlp: binary not installed' : `yt-dlp(-g): ${err.message}`;
+    errors.push(msg);
+    console.warn(`[musicApi] ${videoId} -> ${msg}`);
+  }
+
+  // 3. Fallback: Piped public audio stream API (bypasses Render datacenter IP blocks)
+  try {
+    const pipedCandidate = await pipedAudioFallback(videoId);
+    console.log(`[musicApi] Resolved ${videoId} URL via Piped fallback`);
+    return rememberStreamCandidate(videoId, pipedCandidate);
+  } catch (err) {
+    const msg = `piped: ${err.message}`;
     errors.push(msg);
     console.warn(`[musicApi] ${videoId} -> ${msg}`);
   }
@@ -640,34 +699,51 @@ function checkRateLimit(req) {
  * Returns true if the response was handled (headers sent).
  */
 async function proxyStreamAudio(req, res, videoId) {
-  let candidate;
-  try {
-    candidate = await resolveStreamCandidate(videoId);
-  } catch {
-    return false;
-  }
-
-  const upstreamHeaders = { 'User-Agent': 'Mozilla/5.0' };
+  const upstreamHeaders = { 'User-Agent': BROWSER_USER_AGENT };
   if (req.headers.range) upstreamHeaders.Range = req.headers.range;
 
   const controller = new AbortController();
   const onClose = () => controller.abort();
   req.on('close', onClose);
 
-  let upstream;
-  try {
-    upstream = await fetch(candidate.url, { headers: upstreamHeaders, signal: controller.signal });
-  } catch (err) {
-    req.off('close', onClose);
-    console.warn(`[musicApi] Proxy fetch failed for ${videoId}:`, err.message);
+  let upstream = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let candidate;
+    try {
+      candidate = await resolveStreamCandidate(videoId);
+    } catch {
+      req.off('close', onClose);
+      return false;
+    }
+
+    try {
+      upstream = await fetch(candidate.url, {
+        headers: upstreamHeaders,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      streamCandidateCache.delete(videoId);
+      if (attempt === 0 && !controller.signal.aborted) continue;
+      req.off('close', onClose);
+      console.warn(`[musicApi] Proxy fetch failed for ${videoId}:`, err.message);
+      return false;
+    }
+
+    if (upstream.ok || upstream.status === 206) {
+      break;
+    }
+
+    console.warn(`[musicApi] Proxy upstream HTTP ${upstream.status} for ${videoId} (attempt ${attempt + 1})`);
     streamCandidateCache.delete(videoId);
+    if ((upstream.status === 403 || upstream.status === 404 || upstream.status === 410) && attempt === 0) {
+      continue;
+    }
+    req.off('close', onClose);
     return false;
   }
 
-  if (!upstream.ok && upstream.status !== 206) {
+  if (!upstream || (!upstream.ok && upstream.status !== 206)) {
     req.off('close', onClose);
-    console.warn(`[musicApi] Proxy upstream HTTP ${upstream.status} for ${videoId}, falling back`);
-    streamCandidateCache.delete(videoId);
     return false;
   }
 
@@ -737,11 +813,11 @@ async function serveAudioFile(req, res, videoId) {
 const readCache = new Map();
 const readInflight = new Map();
 const READ_CACHE_TTL = {
-  '/api/home': 5 * 60 * 1000,
-  '/api/search': 5 * 60 * 1000,
-  '/api/artist': 5 * 60 * 1000,
-  '/api/podcast': 5 * 60 * 1000,
-  '/api/podcasts': 5 * 60 * 1000,
+  '/api/home': 15 * 60 * 1000,
+  '/api/search': 30 * 60 * 1000,
+  '/api/artist': 15 * 60 * 1000,
+  '/api/podcast': 15 * 60 * 1000,
+  '/api/podcasts': 15 * 60 * 1000,
 };
 
 function readCacheTtl(pathname) {

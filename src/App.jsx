@@ -1064,9 +1064,11 @@ const loadPodcastShow = useCallback(async (showId, isCancelled = () => false) =>
         };
         playbackAttemptRef.current = attempt;
 
+        const isLocalLoopbackProxy = /^http:\/\/127\.0\.0\.1:\d+\/stream\b/i.test(streamTarget);
+
         try {
           await startAudioElement(streamTarget, sourceLabel, attempt, {
-            timeoutMs: isDirectStream ? 6000 : 10000,
+            timeoutMs: isLocalLoopbackProxy ? 10000 : isDirectStream ? 6000 : 10000,
             isFallback: false,
           });
         } catch (playErr) {

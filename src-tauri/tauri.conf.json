@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:3002 https://*.supabase.co https://*.ytimg.com https://*.googleusercontent.com data: blob:; media-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:3002 https: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:3002 https://*.supabase.co wss://*.supabase.co https:"
+      "csp": "default-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:* http://localhost:* https://*.supabase.co https://*.ytimg.com https://*.googleusercontent.com data: blob:; media-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:* http://localhost:* https: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://catalyst-audio-api.onrender.com http://127.0.0.1:* http://localhost:* https://*.supabase.co wss://*.supabase.co https:"
     }
   },
   "bundle": {
